@@ -1,0 +1,764 @@
+{
+  "at": "2026-11-29T10:56:00.390Z",
+  "browser": "158.0.8127.37",
+  "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+  "baselineFPS": "60 FPS",
+  "frameTiming": {
+    "samples": 100,
+    "medianMs": 16.7,
+    "p95Ms": 16.8,
+    "medianFPS": 59.9
+  },
+  "viewport": {
+    "width": 1280,
+    "height": 720
+  },
+  "screenshots": [
+    "01-ridge-baseline.png",
+    "02-ridge-regression.png",
+    "03-deterministic-split.png",
+    "04-bridge-socket-input.png",
+    "05-forge-playable.png",
+    "06-dgx-topology.png"
+  ],
+  "offlineStandalone": {
+    "playable": true,
+    "httpRequests": 0
+  },
+  "revision": {
+    "seed": 1655620697,
+    "biome": "frost",
+    "layoutPreserved": true,
+    "rocks": false,
+    "passed": true
+  },
+  "mobileOverflow": false,
+  "downloads": [
+    "nav-concave-stall.json",
+    "parry-interframe-drop.json",
+    "standalone-game.html"
+  ],
+  "consoleErrors": [],
+  "runs": [
+    {
+      "scene": "ridge",
+      "seed": 20261129,
+      "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+      "passed": true,
+      "stuck": [
+        14,
+        0
+      ],
+      "taps": [
+        12,
+        12,
+        12
+      ],
+      "gripMeters": [
+        0.031000000000000028,
+        0.031000000000000028
+      ],
+      "spawnDamage": [
+        0,
+        0
+      ],
+      "clipped": [
+        682,
+        0
+      ],
+      "luminance": [
+        103.46944173177083,
+        101.39021809895833
+      ],
+      "cameras": {
+        "before": [
+          {
+            "camera": 0,
+            "width": 256,
+            "height": 144,
+            "clipped": 37,
+            "mean": 117.14800347222223,
+            "contrast": 73,
+            "tick": 0,
+            "frameHash": "ead7a9bc"
+          },
+          {
+            "camera": 1,
+            "width": 256,
+            "height": 144,
+            "clipped": 176,
+            "mean": 115.07891167534723,
+            "contrast": 62,
+            "tick": 0,
+            "frameHash": "50b3c035"
+          },
+          {
+            "camera": 2,
+            "width": 256,
+            "height": 144,
+            "clipped": 0,
+            "mean": 98.20646158854167,
+            "contrast": 87,
+            "tick": 0,
+            "frameHash": "22bda708"
+          },
+          {
+            "camera": 3,
+            "width": 256,
+            "height": 144,
+            "clipped": 0,
+            "mean": 91.11968315972223,
+            "contrast": 94,
+            "tick": 0,
+            "frameHash": "d1b4e683"
+          },
+          {
+            "camera": 4,
+            "width": 256,
+            "height": 144,
+            "clipped": 248,
+            "mean": 98.607177734375,
+            "contrast": 78,
+            "tick": 0,
+            "frameHash": "158bfa05"
+          },
+          {
+            "camera": 5,
+            "width": 256,
+            "height": 144,
+            "clipped": 221,
+            "mean": 100.65641276041667,
+            "contrast": 78,
+            "tick": 12,
+            "frameHash": "4beda55e"
+          }
+        ],
+        "after": [
+          {
+            "camera": 0,
+            "width": 256,
+            "height": 144,
+            "clipped": 0,
+            "mean": 116.24929470486111,
+            "contrast": 73,
+            "tick": 0,
+            "frameHash": "bb6023d4"
+          },
+          {
+            "camera": 1,
+            "width": 256,
+            "height": 144,
+            "clipped": 0,
+            "mean": 112.732666015625,
+            "contrast": 62,
+            "tick": 0,
+            "frameHash": "71cb7bf5"
+          },
+          {
+            "camera": 2,
+            "width": 256,
+            "height": 144,
+            "clipped": 0,
+            "mean": 97.7685546875,
+            "contrast": 88,
+            "tick": 0,
+            "frameHash": "4bac0eef"
+          },
+          {
+            "camera": 3,
+            "width": 256,
+            "height": 144,
+            "clipped": 0,
+            "mean": 87.28434244791667,
+            "contrast": 96,
+            "tick": 0,
+            "frameHash": "dfc57beb"
+          },
+          {
+            "camera": 4,
+            "width": 256,
+            "height": 144,
+            "clipped": 0,
+            "mean": 96.41685655381944,
+            "contrast": 78,
+            "tick": 0,
+            "frameHash": "698ac353"
+          },
+          {
+            "camera": 5,
+            "width": 256,
+            "height": 144,
+            "clipped": 0,
+            "mean": 97.88959418402777,
+            "contrast": 78,
+            "tick": 12,
+            "frameHash": "36089953"
+          }
+        ]
+      },
+      "events": [
+        {
+          "seq": 1,
+          "stage": 0,
+          "message": "工程契约、种子与可执行规则已装载",
+          "ms": 0
+        },
+        {
+          "seq": 2,
+          "stage": 1,
+          "message": "1086 个网格中心 · 12 个脉冲 · RightHand",
+          "ms": 41
+        },
+        {
+          "seq": 3,
+          "stage": 2,
+          "message": "6 个 PNG 帧已在服务端独立复算 · 像素直方图",
+          "ms": 143
+        },
+        {
+          "seq": 4,
+          "stage": 3,
+          "message": "已生成 4 项规则修改，等待同序列复测",
+          "ms": 186
+        },
+        {
+          "seq": 5,
+          "stage": 3,
+          "message": "同种子逐帧回归通过",
+          "ms": 285
+        }
+      ],
+      "creator": "Deterministic Engine",
+      "traces": [
+        {
+          "caseId": "nav-concave-stall",
+          "buggy": "0c28b20a",
+          "healed": "2a4ede2c",
+          "deterministic": true,
+          "reproduced": true,
+          "resolved": true,
+          "measurement": [
+            0,
+            5.664203386178857
+          ],
+          "unit": "m"
+        },
+        {
+          "caseId": "canopy-bloom-clip",
+          "buggy": "97f9422d",
+          "healed": "97f9422d",
+          "deterministic": true,
+          "reproduced": true,
+          "resolved": true,
+          "measurement": [
+            682,
+            0
+          ],
+          "unit": "px"
+        }
+      ],
+      "edits": [
+        {
+          "key": "collision",
+          "from": "reject-manifold",
+          "to": "slide-project",
+          "reason": "NAV_STUCK"
+        },
+        {
+          "key": "metalness",
+          "from": 0.9,
+          "to": 0.08,
+          "reason": "HIGHLIGHT_CLIP"
+        },
+        {
+          "key": "roughness",
+          "from": 0.12,
+          "to": 0.76,
+          "reason": "HIGHLIGHT_CLIP"
+        },
+        {
+          "key": "reflectionGain",
+          "from": 4.978,
+          "to": 0.35,
+          "reason": "HIGHLIGHT_CLIP"
+        }
+      ],
+      "review": {
+        "source": "像素直方图",
+        "note": "六个无标签机位已完成像素采样。"
+      }
+    },
+    {
+      "scene": "bridge",
+      "seed": 20261129,
+      "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+      "passed": true,
+      "stuck": [
+        0,
+        0
+      ],
+      "taps": [
+        0,
+        12,
+        12
+      ],
+      "gripMeters": [
+        0.3822590744508232,
+        0.031000000000000028
+      ],
+      "spawnDamage": [
+        0,
+        0
+      ],
+      "clipped": [
+        0,
+        0
+      ],
+      "luminance": [
+        125.85418023003471,
+        125.94935438368056
+      ],
+      "cameras": {
+        "before": [
+          {
+            "camera": 0,
+            "width": 256,
+            "height": 144,
+            "clipped": 0,
+            "mean": 141.73974609375,
+            "contrast": 80,
+            "tick": 0,
+            "frameHash": "d05a9e19"
+          },
+          {
+            "camera": 1,
+            "width": 256,
+            "height": 144,
+            "clipped": 0,
+            "mean": 138.58927408854166,
+            "contrast": 70,
+            "tick": 0,
+            "frameHash": "a216f99a"
+          },
+          {
+            "camera": 2,
+            "width": 256,
+            "height": 144,
+            "clipped": 0,
+            "mean": 127.44642469618056,
+            "contrast": 104,
+            "tick": 0,
+            "frameHash": "45d41d8c"
+          },
+          {
+            "camera": 3,
+            "width": 256,
+            "height": 144,
+            "clipped": 0,
+            "mean": 108.80159505208333,
+            "contrast": 117,
+            "tick": 0,
+            "frameHash": "2b81a0fa"
+          },
+          {
+            "camera": 4,
+            "width": 256,
+            "height": 144,
+            "clipped": 0,
+            "mean": 120.01139322916667,
+            "contrast": 93,
+            "tick": 0,
+            "frameHash": "5dce0afb"
+          },
+          {
+            "camera": 5,
+            "width": 256,
+            "height": 144,
+            "clipped": 0,
+            "mean": 118.53664822048611,
+            "contrast": 94,
+            "tick": 12,
+            "frameHash": "98700c71"
+          }
+        ],
+        "after": [
+          {
+            "camera": 0,
+            "width": 256,
+            "height": 144,
+            "clipped": 0,
+            "mean": 141.74126519097223,
+            "contrast": 80,
+            "tick": 0,
+            "frameHash": "c7f85384"
+          },
+          {
+            "camera": 1,
+            "width": 256,
+            "height": 144,
+            "clipped": 0,
+            "mean": 138.59073893229166,
+            "contrast": 70,
+            "tick": 0,
+            "frameHash": "f57769ec"
+          },
+          {
+            "camera": 2,
+            "width": 256,
+            "height": 144,
+            "clipped": 0,
+            "mean": 127.94257269965277,
+            "contrast": 103,
+            "tick": 0,
+            "frameHash": "f7e9ea0d"
+          },
+          {
+            "camera": 3,
+            "width": 256,
+            "height": 144,
+            "clipped": 0,
+            "mean": 108.80159505208333,
+            "contrast": 117,
+            "tick": 0,
+            "frameHash": "2b81a0fa"
+          },
+          {
+            "camera": 4,
+            "width": 256,
+            "height": 144,
+            "clipped": 0,
+            "mean": 120.03436957465277,
+            "contrast": 93,
+            "tick": 0,
+            "frameHash": "34cf9e34"
+          },
+          {
+            "camera": 5,
+            "width": 256,
+            "height": 144,
+            "clipped": 0,
+            "mean": 118.58558485243056,
+            "contrast": 94,
+            "tick": 12,
+            "frameHash": "9a4180ca"
+          }
+        ]
+      },
+      "events": [
+        {
+          "seq": 1,
+          "stage": 0,
+          "message": "工程契约、种子与可执行规则已装载",
+          "ms": 0
+        },
+        {
+          "seq": 2,
+          "stage": 1,
+          "message": "1119 个网格中心 · 12 个脉冲 · RightHand",
+          "ms": 41
+        },
+        {
+          "seq": 3,
+          "stage": 2,
+          "message": "6 个 PNG 帧已在服务端独立复算 · 像素直方图",
+          "ms": 117
+        },
+        {
+          "seq": 4,
+          "stage": 3,
+          "message": "已生成 2 项规则修改，等待同序列复测",
+          "ms": 134
+        },
+        {
+          "seq": 5,
+          "stage": 3,
+          "message": "同种子逐帧回归通过",
+          "ms": 224
+        }
+      ],
+      "creator": "Deterministic Engine",
+      "traces": [
+        {
+          "caseId": "parry-interframe-drop",
+          "buggy": "a592ec74",
+          "healed": "a51896a3",
+          "deterministic": true,
+          "reproduced": true,
+          "resolved": true,
+          "measurement": [
+            0,
+            12
+          ],
+          "unit": "taps"
+        },
+        {
+          "caseId": "right-hand-socket",
+          "buggy": "a592ec74",
+          "healed": "a51896a3",
+          "deterministic": true,
+          "reproduced": true,
+          "resolved": true,
+          "measurement": [
+            0.3822590744508232,
+            0.031000000000000028
+          ],
+          "unit": "m"
+        }
+      ],
+      "edits": [
+        {
+          "key": "parry",
+          "from": "sample-held",
+          "to": "latch-edge",
+          "reason": "INPUT_EDGE_LOST"
+        },
+        {
+          "key": "socketY",
+          "from": 0,
+          "to": -0.381,
+          "reason": "SOCKET_OFFSET"
+        }
+      ],
+      "review": {
+        "source": "像素直方图",
+        "note": "六个无标签机位已完成像素采样。"
+      }
+    },
+    {
+      "scene": "forge",
+      "seed": 170210762,
+      "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+      "passed": true,
+      "stuck": [
+        0,
+        0
+      ],
+      "taps": [
+        12,
+        12,
+        12
+      ],
+      "gripMeters": [
+        0.031000000000000028,
+        0.031000000000000028
+      ],
+      "spawnDamage": [
+        20,
+        0
+      ],
+      "clipped": [
+        0,
+        0
+      ],
+      "luminance": [
+        37.853963216145836,
+        98.60490360966435
+      ],
+      "cameras": {
+        "before": [
+          {
+            "camera": 0,
+            "width": 256,
+            "height": 144,
+            "clipped": 0,
+            "mean": 48.494222005208336,
+            "contrast": 47,
+            "tick": 0,
+            "frameHash": "d8ce8ba4"
+          },
+          {
+            "camera": 1,
+            "width": 256,
+            "height": 144,
+            "clipped": 0,
+            "mean": 40.032470703125,
+            "contrast": 57,
+            "tick": 0,
+            "frameHash": "d521b39e"
+          },
+          {
+            "camera": 2,
+            "width": 256,
+            "height": 144,
+            "clipped": 0,
+            "mean": 33.52281358506944,
+            "contrast": 44,
+            "tick": 0,
+            "frameHash": "0fc918aa"
+          },
+          {
+            "camera": 3,
+            "width": 256,
+            "height": 144,
+            "clipped": 0,
+            "mean": 36.40190972222222,
+            "contrast": 53,
+            "tick": 0,
+            "frameHash": "8cb5e7f1"
+          },
+          {
+            "camera": 4,
+            "width": 256,
+            "height": 144,
+            "clipped": 0,
+            "mean": 34.090087890625,
+            "contrast": 32,
+            "tick": 0,
+            "frameHash": "b5d885ca"
+          },
+          {
+            "camera": 5,
+            "width": 256,
+            "height": 144,
+            "clipped": 0,
+            "mean": 34.582275390625,
+            "contrast": 35,
+            "tick": 12,
+            "frameHash": "ba50154a"
+          }
+        ],
+        "after": [
+          {
+            "camera": 0,
+            "width": 256,
+            "height": 144,
+            "clipped": 0,
+            "mean": 119.64059787326389,
+            "contrast": 91,
+            "tick": 0,
+            "frameHash": "622fe12e"
+          },
+          {
+            "camera": 1,
+            "width": 256,
+            "height": 144,
+            "clipped": 0,
+            "mean": 101.39347330729167,
+            "contrast": 102,
+            "tick": 0,
+            "frameHash": "e36239cc"
+          },
+          {
+            "camera": 2,
+            "width": 256,
+            "height": 144,
+            "clipped": 0,
+            "mean": 90.11751302083333,
+            "contrast": 91,
+            "tick": 0,
+            "frameHash": "a94c40e2"
+          },
+          {
+            "camera": 3,
+            "width": 256,
+            "height": 144,
+            "clipped": 0,
+            "mean": 95.450927734375,
+            "contrast": 113,
+            "tick": 0,
+            "frameHash": "01d69c12"
+          },
+          {
+            "camera": 4,
+            "width": 256,
+            "height": 144,
+            "clipped": 0,
+            "mean": 91.69485134548611,
+            "contrast": 68,
+            "tick": 0,
+            "frameHash": "46479153"
+          },
+          {
+            "camera": 5,
+            "width": 256,
+            "height": 144,
+            "clipped": 0,
+            "mean": 93.33205837673611,
+            "contrast": 78,
+            "tick": 12,
+            "frameHash": "9b9b7e1a"
+          }
+        ]
+      },
+      "events": [
+        {
+          "seq": 1,
+          "stage": 0,
+          "message": "工程契约、种子与可执行规则已装载",
+          "ms": 0
+        },
+        {
+          "seq": 2,
+          "stage": 1,
+          "message": "1113 个网格中心 · 12 个脉冲 · RightHand",
+          "ms": 46
+        },
+        {
+          "seq": 3,
+          "stage": 2,
+          "message": "6 个 PNG 帧已在服务端独立复算 · 像素直方图",
+          "ms": 135
+        },
+        {
+          "seq": 4,
+          "stage": 3,
+          "message": "已生成 2 项规则修改，等待同序列复测",
+          "ms": 168
+        },
+        {
+          "seq": 5,
+          "stage": 3,
+          "message": "同种子逐帧回归通过",
+          "ms": 269
+        }
+      ],
+      "creator": "Deterministic Engine",
+      "traces": [
+        {
+          "caseId": "unsafe-spawn",
+          "buggy": "32eadabb",
+          "healed": "2a63b88f",
+          "deterministic": true,
+          "reproduced": true,
+          "resolved": true,
+          "measurement": [
+            20,
+            0
+          ],
+          "unit": "HP"
+        },
+        {
+          "caseId": "underexposed-stage",
+          "buggy": "86ec8fef",
+          "healed": "7dc089c3",
+          "deterministic": true,
+          "reproduced": true,
+          "resolved": true,
+          "measurement": [
+            37.853963216145836,
+            98.60490360966435
+          ],
+          "unit": "luma"
+        }
+      ],
+      "edits": [
+        {
+          "key": "spawnClearance",
+          "from": 0,
+          "to": 1.12,
+          "reason": "SPAWN_DAMAGE"
+        },
+        {
+          "key": "exposure",
+          "from": 0.14,
+          "to": 1,
+          "reason": "LOW_EXPOSURE"
+        }
+      ],
+      "review": {
+        "source": "像素直方图",
+        "note": "六个无标签机位已完成像素采样。"
+      }
+    }
+  ]
+}

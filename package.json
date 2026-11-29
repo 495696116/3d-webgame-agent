@@ -1,0 +1,37 @@
+{
+  "name": "3d-webgame-agent",
+  "version": "1.0.0",
+  "description": "A deterministic Three.js creator, playtest and visual repair workbench",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "dev": "node --import tsx server/dev.ts",
+    "build": "tsc --noEmit && vite build && node scripts/build.mjs",
+    "start": "node dist/server.mjs",
+    "test": "tsx --test tests/*.test.ts",
+    "probe": "node scripts/probe.mjs",
+    "replay": "tsx scripts/replay.mjs",
+    "test:e2e": "node scripts/review.mjs"
+  },
+  "dependencies": {
+    "@fontsource/barlow-condensed": "^5.2.0",
+    "@fontsource/ibm-plex-mono": "^5.2.0",
+    "acorn": "^8.15.0",
+    "pngjs": "^7.0.0",
+    "three": "0.180.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.19.0",
+    "@types/pngjs": "^6.0.5",
+    "@types/three": "0.180.0",
+    "esbuild": "^0.27.0",
+    "playwright-core": "1.60.0",
+    "tsx": "^4.21.0",
+    "typescript": "~5.9.3",
+    "vite": "7.3.8"
+  }
+}

@@ -1,0 +1,1051 @@
+{
+  "schemaVersion": "1.0",
+  "caseId": "underexposed-stage",
+  "seed": 170210762,
+  "initialState": {
+    "x": -0.493,
+    "z": 3.6,
+    "tick": 0,
+    "rng": 170210762,
+    "y": 0,
+    "vy": 0,
+    "facing": 3.141592653589793,
+    "stride": 0,
+    "moving": false,
+    "held": false,
+    "parries": 0,
+    "parryTicks": 0,
+    "attackTicks": 0,
+    "hp": 100,
+    "hitTicks": 0,
+    "enemyX": -1.25,
+    "enemyZ": -2.7,
+    "enemyHp": 3,
+    "rockX": 0,
+    "rockZ": -1,
+    "rockPhase": 0,
+    "won": false
+  },
+  "actions": [
+    {
+      "tick": 0,
+      "dt": 16.666666666666668,
+      "input": {
+        "x": 0.2,
+        "z": -1,
+        "attack": true,
+        "jump": false
+      }
+    },
+    {
+      "tick": 1,
+      "dt": 16.666666666666668,
+      "input": {
+        "x": 0.2,
+        "z": -1,
+        "attack": false,
+        "jump": false
+      }
+    },
+    {
+      "tick": 2,
+      "dt": 16.666666666666668,
+      "input": {
+        "x": 0.2,
+        "z": -1,
+        "attack": false,
+        "jump": false
+      }
+    },
+    {
+      "tick": 3,
+      "dt": 16.666666666666668,
+      "input": {
+        "x": 0.2,
+        "z": -1,
+        "attack": false,
+        "jump": false
+      }
+    },
+    {
+      "tick": 4,
+      "dt": 16.666666666666668,
+      "input": {
+        "x": 0.2,
+        "z": -1,
+        "attack": false,
+        "jump": false
+      }
+    },
+    {
+      "tick": 5,
+      "dt": 16.666666666666668,
+      "input": {
+        "x": 0.2,
+        "z": -1,
+        "attack": false,
+        "jump": false
+      }
+    },
+    {
+      "tick": 6,
+      "dt": 16.666666666666668,
+      "input": {
+        "x": 0.2,
+        "z": -1,
+        "attack": false,
+        "jump": false
+      }
+    },
+    {
+      "tick": 7,
+      "dt": 16.666666666666668,
+      "input": {
+        "x": 0.2,
+        "z": -1,
+        "attack": false,
+        "jump": false
+      }
+    },
+    {
+      "tick": 8,
+      "dt": 16.666666666666668,
+      "input": {
+        "x": 0.2,
+        "z": -1,
+        "attack": false,
+        "jump": false
+      }
+    },
+    {
+      "tick": 9,
+      "dt": 16.666666666666668,
+      "input": {
+        "x": 0.2,
+        "z": -1,
+        "attack": false,
+        "jump": false
+      }
+    },
+    {
+      "tick": 10,
+      "dt": 16.666666666666668,
+      "input": {
+        "x": 0.2,
+        "z": -1,
+        "attack": false,
+        "jump": false
+      }
+    },
+    {
+      "tick": 11,
+      "dt": 16.666666666666668,
+      "input": {
+        "x": 0.2,
+        "z": -1,
+        "attack": false,
+        "jump": false
+      }
+    },
+    {
+      "tick": 12,
+      "dt": 16.666666666666668,
+      "input": {
+        "x": 0.2,
+        "z": -1,
+        "attack": false,
+        "jump": false
+      }
+    },
+    {
+      "tick": 13,
+      "dt": 16.666666666666668,
+      "input": {
+        "x": 0.2,
+        "z": -1,
+        "attack": false,
+        "jump": false
+      }
+    },
+    {
+      "tick": 14,
+      "dt": 16.666666666666668,
+      "input": {
+        "x": 0.2,
+        "z": -1,
+        "attack": false,
+        "jump": false
+      }
+    },
+    {
+      "tick": 15,
+      "dt": 16.666666666666668,
+      "input": {
+        "x": 0.2,
+        "z": -1,
+        "attack": false,
+        "jump": false
+      }
+    },
+    {
+      "tick": 16,
+      "dt": 16.666666666666668,
+      "input": {
+        "x": 0.2,
+        "z": -1,
+        "attack": false,
+        "jump": false
+      }
+    },
+    {
+      "tick": 17,
+      "dt": 16.666666666666668,
+      "input": {
+        "x": 0.2,
+        "z": -1,
+        "attack": false,
+        "jump": false
+      }
+    },
+    {
+      "tick": 18,
+      "dt": 16.666666666666668,
+      "input": {
+        "x": 0.2,
+        "z": -1,
+        "attack": false,
+        "jump": false
+      }
+    },
+    {
+      "tick": 19,
+      "dt": 16.666666666666668,
+      "input": {
+        "x": 0.2,
+        "z": -1,
+        "attack": false,
+        "jump": false
+      }
+    },
+    {
+      "tick": 20,
+      "dt": 16.666666666666668,
+      "input": {
+        "x": 0.2,
+        "z": -1,
+        "attack": false,
+        "jump": false
+      }
+    },
+    {
+      "tick": 21,
+      "dt": 16.666666666666668,
+      "input": {
+        "x": 0.2,
+        "z": -1,
+        "attack": false,
+        "jump": false
+      }
+    },
+    {
+      "tick": 22,
+      "dt": 16.666666666666668,
+      "input": {
+        "x": 0.2,
+        "z": -1,
+        "attack": true,
+        "jump": false
+      }
+    },
+    {
+      "tick": 23,
+      "dt": 16.666666666666668,
+      "input": {
+        "x": 0.2,
+        "z": -1,
+        "attack": false,
+        "jump": false
+      }
+    },
+    {
+      "tick": 24,
+      "dt": 16.666666666666668,
+      "input": {
+        "x": 0.2,
+        "z": -1,
+        "attack": false,
+        "jump": false
+      }
+    },
+    {
+      "tick": 25,
+      "dt": 16.666666666666668,
+      "input": {
+        "x": 0.2,
+        "z": -1,
+        "attack": false,
+        "jump": false
+      }
+    },
+    {
+      "tick": 26,
+      "dt": 16.666666666666668,
+      "input": {
+        "x": 0.2,
+        "z": -1,
+        "attack": false,
+        "jump": false
+      }
+    },
+    {
+      "tick": 27,
+      "dt": 16.666666666666668,
+      "input": {
+        "x": 0.2,
+        "z": -1,
+        "attack": false,
+        "jump": false
+      }
+    },
+    {
+      "tick": 28,
+      "dt": 16.666666666666668,
+      "input": {
+        "x": 0.2,
+        "z": -1,
+        "attack": false,
+        "jump": false
+      }
+    },
+    {
+      "tick": 29,
+      "dt": 16.666666666666668,
+      "input": {
+        "x": 0.2,
+        "z": -1,
+        "attack": false,
+        "jump": false
+      }
+    },
+    {
+      "tick": 30,
+      "dt": 16.666666666666668,
+      "input": {
+        "x": 0.2,
+        "z": -1,
+        "attack": false,
+        "jump": false
+      }
+    },
+    {
+      "tick": 31,
+      "dt": 16.666666666666668,
+      "input": {
+        "x": 0.2,
+        "z": -1,
+        "attack": false,
+        "jump": false
+      }
+    },
+    {
+      "tick": 32,
+      "dt": 16.666666666666668,
+      "input": {
+        "x": 0.2,
+        "z": -1,
+        "attack": false,
+        "jump": false
+      }
+    },
+    {
+      "tick": 33,
+      "dt": 16.666666666666668,
+      "input": {
+        "x": 0.2,
+        "z": -1,
+        "attack": false,
+        "jump": false
+      }
+    },
+    {
+      "tick": 34,
+      "dt": 16.666666666666668,
+      "input": {
+        "x": 0.2,
+        "z": -1,
+        "attack": false,
+        "jump": false
+      }
+    },
+    {
+      "tick": 35,
+      "dt": 16.666666666666668,
+      "input": {
+        "x": 0.2,
+        "z": -1,
+        "attack": false,
+        "jump": true
+      }
+    },
+    {
+      "tick": 36,
+      "dt": 16.666666666666668,
+      "input": {
+        "x": 0.2,
+        "z": -1,
+        "attack": false,
+        "jump": false
+      }
+    },
+    {
+      "tick": 37,
+      "dt": 16.666666666666668,
+      "input": {
+        "x": 0.2,
+        "z": -1,
+        "attack": false,
+        "jump": false
+      }
+    },
+    {
+      "tick": 38,
+      "dt": 16.666666666666668,
+      "input": {
+        "x": 0.2,
+        "z": -1,
+        "attack": false,
+        "jump": false
+      }
+    },
+    {
+      "tick": 39,
+      "dt": 16.666666666666668,
+      "input": {
+        "x": 0.2,
+        "z": -1,
+        "attack": false,
+        "jump": false
+      }
+    },
+    {
+      "tick": 40,
+      "dt": 16.666666666666668,
+      "input": {
+        "x": 0.2,
+        "z": -1,
+        "attack": false,
+        "jump": false
+      }
+    },
+    {
+      "tick": 41,
+      "dt": 16.666666666666668,
+      "input": {
+        "x": 0.2,
+        "z": -1,
+        "attack": false,
+        "jump": false
+      }
+    },
+    {
+      "tick": 42,
+      "dt": 16.666666666666668,
+      "input": {
+        "x": 0.2,
+        "z": -1,
+        "attack": false,
+        "jump": false
+      }
+    },
+    {
+      "tick": 43,
+      "dt": 16.666666666666668,
+      "input": {
+        "x": 0.2,
+        "z": -1,
+        "attack": false,
+        "jump": false
+      }
+    },
+    {
+      "tick": 44,
+      "dt": 16.666666666666668,
+      "input": {
+        "x": 0.2,
+        "z": -1,
+        "attack": true,
+        "jump": false
+      }
+    },
+    {
+      "tick": 45,
+      "dt": 16.666666666666668,
+      "input": {
+        "x": 0.2,
+        "z": -1,
+        "attack": false,
+        "jump": false
+      }
+    },
+    {
+      "tick": 46,
+      "dt": 16.666666666666668,
+      "input": {
+        "x": 0.2,
+        "z": -1,
+        "attack": false,
+        "jump": false
+      }
+    },
+    {
+      "tick": 47,
+      "dt": 16.666666666666668,
+      "input": {
+        "x": 0.2,
+        "z": -1,
+        "attack": false,
+        "jump": false
+      }
+    },
+    {
+      "tick": 48,
+      "dt": 16.666666666666668,
+      "input": {
+        "x": 0.2,
+        "z": -1,
+        "attack": false,
+        "jump": false
+      }
+    },
+    {
+      "tick": 49,
+      "dt": 16.666666666666668,
+      "input": {
+        "x": 0.2,
+        "z": -1,
+        "attack": false,
+        "jump": false
+      }
+    },
+    {
+      "tick": 50,
+      "dt": 16.666666666666668,
+      "input": {
+        "x": 0.2,
+        "z": -1,
+        "attack": false,
+        "jump": false
+      }
+    },
+    {
+      "tick": 51,
+      "dt": 16.666666666666668,
+      "input": {
+        "x": 0.2,
+        "z": -1,
+        "attack": false,
+        "jump": false
+      }
+    },
+    {
+      "tick": 52,
+      "dt": 16.666666666666668,
+      "input": {
+        "x": 0.2,
+        "z": -1,
+        "attack": false,
+        "jump": false
+      }
+    },
+    {
+      "tick": 53,
+      "dt": 16.666666666666668,
+      "input": {
+        "x": 0.2,
+        "z": -1,
+        "attack": false,
+        "jump": false
+      }
+    },
+    {
+      "tick": 54,
+      "dt": 16.666666666666668,
+      "input": {
+        "x": 0.2,
+        "z": -1,
+        "attack": false,
+        "jump": false
+      }
+    },
+    {
+      "tick": 55,
+      "dt": 16.666666666666668,
+      "input": {
+        "x": 0.2,
+        "z": -1,
+        "attack": false,
+        "jump": false
+      }
+    },
+    {
+      "tick": 56,
+      "dt": 16.666666666666668,
+      "input": {
+        "x": 0.2,
+        "z": -1,
+        "attack": false,
+        "jump": false
+      }
+    },
+    {
+      "tick": 57,
+      "dt": 16.666666666666668,
+      "input": {
+        "x": 0.2,
+        "z": -1,
+        "attack": false,
+        "jump": false
+      }
+    },
+    {
+      "tick": 58,
+      "dt": 16.666666666666668,
+      "input": {
+        "x": 0.2,
+        "z": -1,
+        "attack": false,
+        "jump": false
+      }
+    },
+    {
+      "tick": 59,
+      "dt": 16.666666666666668,
+      "input": {
+        "x": 0.2,
+        "z": -1,
+        "attack": false,
+        "jump": false
+      }
+    },
+    {
+      "tick": 60,
+      "dt": 16.666666666666668,
+      "input": {
+        "x": 0.2,
+        "z": -1,
+        "attack": false,
+        "jump": false
+      }
+    },
+    {
+      "tick": 61,
+      "dt": 16.666666666666668,
+      "input": {
+        "x": 0.2,
+        "z": -1,
+        "attack": false,
+        "jump": false
+      }
+    },
+    {
+      "tick": 62,
+      "dt": 16.666666666666668,
+      "input": {
+        "x": 0.2,
+        "z": -1,
+        "attack": false,
+        "jump": false
+      }
+    },
+    {
+      "tick": 63,
+      "dt": 16.666666666666668,
+      "input": {
+        "x": 0.2,
+        "z": -1,
+        "attack": false,
+        "jump": false
+      }
+    },
+    {
+      "tick": 64,
+      "dt": 16.666666666666668,
+      "input": {
+        "x": 0.2,
+        "z": -1,
+        "attack": false,
+        "jump": false
+      }
+    },
+    {
+      "tick": 65,
+      "dt": 16.666666666666668,
+      "input": {
+        "x": 0.2,
+        "z": -1,
+        "attack": false,
+        "jump": false
+      }
+    },
+    {
+      "tick": 66,
+      "dt": 16.666666666666668,
+      "input": {
+        "x": 0.2,
+        "z": -1,
+        "attack": true,
+        "jump": false
+      }
+    },
+    {
+      "tick": 67,
+      "dt": 16.666666666666668,
+      "input": {
+        "x": 0.2,
+        "z": -1,
+        "attack": false,
+        "jump": false
+      }
+    },
+    {
+      "tick": 68,
+      "dt": 16.666666666666668,
+      "input": {
+        "x": 0.2,
+        "z": -1,
+        "attack": false,
+        "jump": false
+      }
+    },
+    {
+      "tick": 69,
+      "dt": 16.666666666666668,
+      "input": {
+        "x": 0.2,
+        "z": -1,
+        "attack": false,
+        "jump": false
+      }
+    },
+    {
+      "tick": 70,
+      "dt": 16.666666666666668,
+      "input": {
+        "x": 0.2,
+        "z": -1,
+        "attack": false,
+        "jump": false
+      }
+    },
+    {
+      "tick": 71,
+      "dt": 16.666666666666668,
+      "input": {
+        "x": 0.2,
+        "z": -1,
+        "attack": false,
+        "jump": false
+      }
+    },
+    {
+      "tick": 72,
+      "dt": 16.666666666666668,
+      "input": {
+        "x": 0.2,
+        "z": -1,
+        "attack": false,
+        "jump": false
+      }
+    },
+    {
+      "tick": 73,
+      "dt": 16.666666666666668,
+      "input": {
+        "x": 0.2,
+        "z": -1,
+        "attack": false,
+        "jump": false
+      }
+    },
+    {
+      "tick": 74,
+      "dt": 16.666666666666668,
+      "input": {
+        "x": 0.2,
+        "z": -1,
+        "attack": false,
+        "jump": false
+      }
+    },
+    {
+      "tick": 75,
+      "dt": 16.666666666666668,
+      "input": {
+        "x": 0.2,
+        "z": -1,
+        "attack": false,
+        "jump": false
+      }
+    },
+    {
+      "tick": 76,
+      "dt": 16.666666666666668,
+      "input": {
+        "x": 0.2,
+        "z": -1,
+        "attack": false,
+        "jump": false
+      }
+    },
+    {
+      "tick": 77,
+      "dt": 16.666666666666668,
+      "input": {
+        "x": 0.2,
+        "z": -1,
+        "attack": false,
+        "jump": false
+      }
+    },
+    {
+      "tick": 78,
+      "dt": 16.666666666666668,
+      "input": {
+        "x": 0.2,
+        "z": -1,
+        "attack": false,
+        "jump": false
+      }
+    },
+    {
+      "tick": 79,
+      "dt": 16.666666666666668,
+      "input": {
+        "x": 0.2,
+        "z": -1,
+        "attack": false,
+        "jump": false
+      }
+    },
+    {
+      "tick": 80,
+      "dt": 16.666666666666668,
+      "input": {
+        "x": 0.2,
+        "z": -1,
+        "attack": false,
+        "jump": false
+      }
+    },
+    {
+      "tick": 81,
+      "dt": 16.666666666666668,
+      "input": {
+        "x": 0.2,
+        "z": -1,
+        "attack": false,
+        "jump": false
+      }
+    },
+    {
+      "tick": 82,
+      "dt": 16.666666666666668,
+      "input": {
+        "x": 0.2,
+        "z": -1,
+        "attack": false,
+        "jump": false
+      }
+    },
+    {
+      "tick": 83,
+      "dt": 16.666666666666668,
+      "input": {
+        "x": 0.2,
+        "z": -1,
+        "attack": false,
+        "jump": false
+      }
+    },
+    {
+      "tick": 84,
+      "dt": 16.666666666666668,
+      "input": {
+        "x": 0.2,
+        "z": -1,
+        "attack": false,
+        "jump": false
+      }
+    },
+    {
+      "tick": 85,
+      "dt": 16.666666666666668,
+      "input": {
+        "x": 0.2,
+        "z": -1,
+        "attack": false,
+        "jump": false
+      }
+    },
+    {
+      "tick": 86,
+      "dt": 16.666666666666668,
+      "input": {
+        "x": 0.2,
+        "z": -1,
+        "attack": false,
+        "jump": false
+      }
+    },
+    {
+      "tick": 87,
+      "dt": 16.666666666666668,
+      "input": {
+        "x": 0.2,
+        "z": -1,
+        "attack": false,
+        "jump": false
+      }
+    },
+    {
+      "tick": 88,
+      "dt": 16.666666666666668,
+      "input": {
+        "x": 0.2,
+        "z": -1,
+        "attack": true,
+        "jump": false
+      }
+    },
+    {
+      "tick": 89,
+      "dt": 16.666666666666668,
+      "input": {
+        "x": 0.2,
+        "z": -1,
+        "attack": false,
+        "jump": false
+      }
+    },
+    {
+      "tick": 90,
+      "dt": 16.666666666666668,
+      "input": {
+        "x": 0.2,
+        "z": -1,
+        "attack": false,
+        "jump": false
+      }
+    },
+    {
+      "tick": 91,
+      "dt": 16.666666666666668,
+      "input": {
+        "x": 0.2,
+        "z": -1,
+        "attack": false,
+        "jump": false
+      }
+    },
+    {
+      "tick": 92,
+      "dt": 16.666666666666668,
+      "input": {
+        "x": 0.2,
+        "z": -1,
+        "attack": false,
+        "jump": false
+      }
+    },
+    {
+      "tick": 93,
+      "dt": 16.666666666666668,
+      "input": {
+        "x": 0.2,
+        "z": -1,
+        "attack": false,
+        "jump": false
+      }
+    },
+    {
+      "tick": 94,
+      "dt": 16.666666666666668,
+      "input": {
+        "x": 0.2,
+        "z": -1,
+        "attack": false,
+        "jump": false
+      }
+    },
+    {
+      "tick": 95,
+      "dt": 16.666666666666668,
+      "input": {
+        "x": 0.2,
+        "z": -1,
+        "attack": false,
+        "jump": false
+      }
+    }
+  ],
+  "detectedDefect": {
+    "severity": "P2",
+    "code": "LOW_EXPOSURE",
+    "evidence": "六机位平均亮度 37.9/255，验收下限 56。"
+  },
+  "scene": {
+    "id": "forge",
+    "title": "熔桥试炼",
+    "prompt": "熔岩断桥上的双柱弹反试炼场，带追击傀儡与落石机关",
+    "seed": 170210762,
+    "biome": "ember",
+    "spawn": {
+      "x": -0.493,
+      "z": 3.6
+    },
+    "goal": {
+      "x": -0.055,
+      "z": -5
+    },
+    "blocks": [
+      {
+        "x": -2.298002623161301,
+        "z": -3.3288784560281783,
+        "w": 0.7107667039730586,
+        "d": 0.6,
+        "h": 2.165870131086558,
+        "kind": "pillar"
+      },
+      {
+        "x": 2.379608895583078,
+        "z": -3.4582253590226175,
+        "w": 0.5203091862727888,
+        "d": 0.6,
+        "h": 2.0240128693170845,
+        "kind": "pillar"
+      }
+    ],
+    "hazards": [
+      {
+        "x": -0.493,
+        "z": 3.6
+      },
+      {
+        "x": -0.9345844429451973,
+        "z": -1.2568333653733135
+      }
+    ],
+    "enemy": true,
+    "rocks": true
+  },
+  "rules": {
+    "collision": "slide-project",
+    "parry": "latch-edge",
+    "socketY": -0.381,
+    "metalness": 0.08,
+    "roughness": 0.76,
+    "reflectionGain": 0.35,
+    "exposure": 0.14,
+    "spawnClearance": 0
+  }
+}

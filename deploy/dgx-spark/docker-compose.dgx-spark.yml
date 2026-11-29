@@ -1,0 +1,106 @@
+name: webgame-agent-spark
+
+x-model: &model
+  image: ${SGLANG_IMAGE:-lmsysorg/sglang:v0.5.18-cu130}
+  platform: linux/arm64
+  gpus: all
+  ipc: host
+  restart: unless-stopped
+  cap_add: [SYS_NICE]
+  ulimits:
+    memlock: -1
+    stack: 67108864
+  environment:
+    HF_TOKEN: ${HF_TOKEN:-}
+    HF_ENDPOINT: ${HF_ENDPOINT:-https://huggingface.co}
+  volumes: [weights:/root/.cache/huggingface]
+  entrypoint: [python3, -m, sglang.launch_server]
+  healthcheck:
+    test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:30000/health', timeout=10)"]
+    interval: 25s
+    timeout: 12s
+    retries: 12
+    start_period: 20m
+
+services:
+  text:
+    <<: *model
+    command:
+      - --model-path
+      - ${TEXT_CHECKPOINT:-Qwen/Qwen3-32B-AWQ}
+      - --revision
+      - ${TEXT_REVISION:-main}
+      - --served-model-name
+      - Qwen/Qwen3-32B
+      - --host
+      - 0.0.0.0
+      - --port
+      - "30000"
+      - --context-length
+      - "${TEXT_CONTEXT:-4096}"
+      - --mem-fraction-static
+      - "${TEXT_MEMORY_FRACTION:-0.34}"
+      - --max-total-tokens
+      - "${TEXT_TOKEN_POOL:-8192}"
+      - --max-running-requests
+      - "1"
+      - --disable-cuda-graph
+    ports: ["127.0.0.1:30000:30000"]
+  vision:
+    <<: *model
+    command:
+      - --model-path
+      - ${VISION_CHECKPOINT:-Qwen/Qwen2.5-VL-32B-Instruct-AWQ}
+      - --revision
+      - ${VISION_REVISION:-main}
+      - --served-model-name
+      - Qwen/Qwen2.5-VL-32B-Instruct
+      - --host
+      - 0.0.0.0
+      - --port
+      - "30000"
+      - --context-length
+      - "${VISION_CONTEXT:-8192}"
+      - --mem-fraction-static
+      - "${VISION_MEMORY_FRACTION:-0.43}"
+      - --max-total-tokens
+      - "${VISION_TOKEN_POOL:-12288}"
+      - --max-running-requests
+      - "1"
+      - --limit-mm-data-per-request
+      - '{"image":6}'
+      - --disable-cuda-graph
+    ports: ["127.0.0.1:30001:30000"]
+  workbench:
+    build:
+      context: ../..
+      target: studio
+      args: { NODE_IMAGE: "${NODE_IMAGE:-node:24.20.0-bookworm}" }
+    environment:
+      HOST: 0.0.0.0
+      PORT: 4580
+      AI_PROVIDER: ${AI_PROVIDER:-dgx}
+      OPENAI_BASE_URL: http://text:30000/v1
+      VISION_BASE_URL: http://vision:30000/v1
+      TEXT_MODEL: Qwen/Qwen3-32B
+      VISION_MODEL: Qwen/Qwen2.5-VL-32B-Instruct
+      INFERENCE_TIMEOUT_MS: ${INFERENCE_TIMEOUT_MS:-120000}
+    ports: ["127.0.0.1:4580:4580"]
+    restart: unless-stopped
+  probes:
+    build:
+      context: ../..
+      target: probe
+      args: { NODE_IMAGE: "${NODE_IMAGE:-node:24.20.0-bookworm}" }
+    environment:
+      WORKBENCH_URL: http://workbench:4580/
+      POOL_SIZE: ${POOL_SIZE:-2}
+      CHROMIUM_ANGLE: ${CHROMIUM_ANGLE:-swiftshader}
+    shm_size: 1gb
+    depends_on:
+      workbench: { condition: service_healthy }
+    init: true
+    ports: ["127.0.0.1:4581:4581"]
+    restart: unless-stopped
+volumes:
+  weights:

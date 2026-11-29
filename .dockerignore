@@ -1,0 +1,10 @@
+.git
+node_modules
+dist
+artifacts
+.DS_Store
+.env
+.env.*
+**/.env.dgx-spark
+!deploy/dgx-spark/.env.dgx-spark.example
+*.log
