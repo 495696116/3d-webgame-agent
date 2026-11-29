@@ -1,10 +1,24 @@
+import { receipt } from './core/mechanics'
+import { thresholds, type VisualFrame, type VisualWitness, type Critique } from './core/visual'
 import './ui/style.css'
 import { template, esc } from './ui/template'
 import { icon } from './ui/icons'
 import { Game, initial } from './core/engine'
-import { DT, original, presets, sample, type Replay, type SceneId, type SceneSpec } from './core/model'
+import {
+  DT,
+  ENGINE_VERSION,
+  generate as compileDraft,
+  templateId,
+  original,
+  presets,
+  sample,
+  type Replay,
+  type SceneId,
+  type SceneSpec,
+} from './core/model'
 import {
   darkLimit,
+  motionPlan,
   probe,
   sceneFile,
   visualCases,
@@ -14,7 +28,7 @@ import {
   type Pixels,
 } from './core/probes'
 import { type Patch } from './core/repair'
-import { emitProgram } from './core/project'
+import { emitProgram, revise as reviseDraft } from './core/project'
 import { parseRules } from './core/rule-ast'
 import { parseReplay } from './core/contract'
 import { World, cameraNames } from './render/world'
@@ -30,12 +44,24 @@ type Mode = 'buggy' | 'healed' | 'compare'
 type StageEvent = { seq: number; stage: number; message: string; ms: number }
 type Verification = {
   passed: boolean
+  retry?: boolean
+  patch?: Patch
+  pixels: Omit<VisualFrame, 'image'>[]
+  attempts: {
+    number: number
+    passed: boolean
+    open: string[]
+    visual: ReturnType<typeof visualSummary>
+    findings: Critique['findings']
+    source: string
+    won: boolean
+  }[]
   traces: { caseId: string; buggy: string; healed: string; deterministic: boolean }[]
   open: { code: string }[]
   events: StageEvent[]
 }
 interface Report {
-  scene: SceneId
+  scene: string
   seed: number
   gpu: string
   creator: string
@@ -47,7 +73,7 @@ interface Report {
   afterCameras: Pixels[]
   patch: Patch
   verification: Verification
-  review: { source: string; note: string }
+  review: Critique
 }
 declare global {
   interface Window {
@@ -59,6 +85,7 @@ declare global {
       report: () => Report | undefined
       replay: () => Replay | undefined
       seek: (i: number) => void
+      grids: () => ReturnType<World['gridEvidence']>
       gpu: () => string
       ready: () => boolean
     }
@@ -74,10 +101,19 @@ let before: Physics | undefined,
   fixedImages: Capture[] = [],
   cases: Replay[] = []
 let imported: Replay | undefined
+let witness: VisualWitness | undefined
+let sampling = false
+const emptyReview = (): Critique => ({
+  source: '',
+  provider: 'offline',
+  fallback: false,
+  note: '',
+  findings: [],
+})
 let patch: Patch | undefined,
   report: Report | undefined,
   events: StageEvent[] = [],
-  review = { source: '', note: '' },
+  review = emptyReview(),
   creator = 'Deterministic Engine'
 let mode: Mode = 'buggy',
   manual = false,
@@ -155,6 +191,7 @@ function timeline() {
 }
 function renderFrames() {
   const shots = mode === 'healed' && fixedImages.length ? fixedImages : images
+  el('film-version').textContent = mode === 'healed' ? '修后采样' : '修前采样'
   el('strip').innerHTML = shots
     .map((f, i) => {
       const fail = f.clipped > 0 || f.mean < darkLimit
@@ -162,6 +199,21 @@ function renderFrames() {
       return `<button class="camera-card ${camera === i ? 'active' : ''}" data-camera="${i}" aria-label="机位 ${i + 1} ${cameraNames[i]}" title="${cameraNames[i]} · 过曝 ${f.clipped} px（${rate}%）· 对比度 P90−P10 ${f.contrast} · 亮度 ${f.mean.toFixed(1)} · Tick ${f.tick}"><div class="cam-image"><img alt="${cameraNames[i]}实机画面" src="${f.image}"><b>C0${i + 1}</b><i class="${fail ? 'fail' : ''}"></i></div><div class="cam-text"><strong>${cameraNames[i]}</strong><small class="${fail ? 'fail' : ''}">${rate}% · Δ${f.contrast}</small></div></button>`
     })
     .join('')
+}
+function receiptMarkup(
+  spec: SceneSpec,
+  request = spec.prompt.split('；改造：').at(-1) || spec.prompt,
+  title = '已编译',
+) {
+  const r = receipt(spec, request)
+  return (
+    '<div class="compile-receipt"><strong>' +
+    title +
+    '</strong>' +
+    r.compiled.map((v) => '<span>' + esc(v) + '</span>').join('') +
+    (r.unsupported.length ? '<small>未编译片段 · ' + esc(r.unsupported.join(' / ')) + '</small>' : '') +
+    '</div>'
+  )
 }
 function metricTable() {
   if (!before) return '<p class="empty">正在扫描可达网格并读取像素。</p>'
@@ -199,7 +251,14 @@ function metricTable() {
     },
   ]
   if (scene.id === 'bridge') rows.unshift(...rows.splice(2, 2))
-  if (scene.id === 'forge')
+  rows.push({
+    label: '出生 → 终点 / Bot',
+    before: before.goal.won && before.goal.connected ? '通关 ' + before.goal.tick + ' T' : '阻断 · P0',
+    after: a && (a.goal.won && a.goal.connected ? '通关 ' + a.goal.tick + ' T' : '未通关'),
+    fail: !before.goal.won || !before.goal.connected,
+    badAfter: !!a && (!a.goal.won || !a.goal.connected),
+  })
+  if (templateId(scene) === 'forge')
     rows.unshift(
       {
         label: '出生首帧伤害',
@@ -209,14 +268,17 @@ function metricTable() {
         badAfter: !!a?.spawnDamage,
       },
       {
-        label: '六机位平均亮度',
-        before: v.mean.toFixed(1),
-        after: a && h.mean.toFixed(1),
-        fail: v.mean < darkLimit,
-        badAfter: h.mean < darkLimit,
+        label: '平均 / 最暗亮度',
+        before: v.mean.toFixed(1) + ' / ' + v.minCameraMean.toFixed(1),
+        after: a && h.mean.toFixed(1) + ' / ' + h.minCameraMean.toFixed(1),
+        fail: v.minCameraMean < darkLimit,
+        badAfter: h.minCameraMean < darkLimit,
       },
     )
-  return `<table class="measure"><thead><tr><th>测量项</th><th>修前实测</th><th>修后复测</th></tr></thead><tbody>${rows.map((r) => `<tr><td>${r.label}</td><td class="${r.fail ? 'bad' : ''}">${r.before}</td><td class="${a ? (r.badAfter ? 'bad' : 'good') : 'waiting'}">${r.after ?? '—'}</td></tr>`).join('')}</tbody></table>`
+  return (
+    (templateId(scene) === 'forge' ? receiptMarkup(scene) : '') +
+    `<table class="measure"><thead><tr><th>测量项</th><th>修前实测</th><th>修后复测</th></tr></thead><tbody>${rows.map((r) => `<tr><td>${r.label}</td><td class="${r.fail ? 'bad' : ''}">${r.before}</td><td class="${a ? (r.badAfter ? 'bad' : 'good') : 'waiting'}">${r.after ?? '—'}</td></tr>`).join('')}</tbody></table>`
+  )
 }
 function inspector() {
   for (const k of ['metrics', 'diff', 'cases'])
@@ -232,8 +294,46 @@ function inspector() {
           `<div class="diff-row del">− ${esc(e.key)}: ${esc(JSON.stringify(e.from))}</div><div class="diff-row add">+ ${esc(e.key)}: ${esc(JSON.stringify(e.to))}</div>`,
       )
       .join('')
+    const attempts = (report?.verification.attempts || [])
+      .map(
+        (t) =>
+          '<div class="attempt ' +
+          (t.passed ? 'good' : 'bad') +
+          '"><b>Attempt #' +
+          t.number +
+          ' ' +
+          (t.passed ? 'PASS' : 'FAIL') +
+          '</b> · ' +
+          t.visual.clipped +
+          ' px · 最暗 ' +
+          t.visual.minCameraMean.toFixed(1) +
+          ' · ' +
+          esc(t.open.join(' / ') || '通关验证通过') +
+          '</div>',
+      )
+      .join('')
+    const geometry = (patch?.geometry || [])
+      .map(
+        (e) =>
+          '<div class="diff-file">scene.blocks[' +
+          e.index +
+          '] · GOAL_UNREACHABLE</div><div class="diff-row del">− ' +
+          esc(JSON.stringify(e.from)) +
+          '</div><div class="diff-row add">+ ' +
+          esc(JSON.stringify(e.to)) +
+          '</div>',
+      )
+      .join('')
     el('inspector-content').innerHTML =
-      `<div class="diff-file">${icon('file', 13)} ${sceneFile(scene)}</div>${changes || '<p class="empty">运行闭环后，这里会显示已热应用的规则修改。</p>'}`
+      attempts +
+      geometry +
+      '<div class="diff-file">' +
+      icon('file', 13) +
+      ' ' +
+      esc(sceneFile(scene)) +
+      '</div>' +
+      (changes || '<p class="empty">运行闭环后显示规则修改。</p>')
+
     return
   }
   el('inspector-content').innerHTML =
@@ -251,9 +351,22 @@ function inspector() {
     try {
       if (file.size > 3_000_000) throw Error('重放包超过 3 MB')
       const pack = parseReplay(await file.text(), scene)
-      if (JSON.stringify(scene) !== JSON.stringify(pack.scene)) await loadScene(pack.scene)
+      await loadScene(pack.scene, '导入重放 · ' + (pack.engineVersion || '1.0'), pack.rules)
+      if (pack.afterRules) {
+        healed = new Game(pack.afterScene ?? scene, pack.afterRules)
+        world.setRepaired(healed)
+        world.bind(healed)
+        after = probe(healed)
+        world.setGrid(after, true)
+      }
+      if (pack.visualWitness) {
+        witness = pack.visualWitness
+        images = witness.before
+        fixedImages = witness.after
+        renderFrames()
+      }
       imported = pack
-      cases = [pack, ...cases.filter((item) => item.caseId !== pack.caseId)]
+      cases = prioritize([pack, ...cases.filter((item) => item.caseId !== pack.caseId)])
       playing = manual = false
       keys.active = false
       tab = 'cases'
@@ -314,7 +427,7 @@ function controls() {
   transport()
 }
 function transport() {
-  const tick = manual ? current().state.tick : cursor
+  const tick = manual || sampling ? current().state.tick : (cases[caseIndex]?.initialState.tick ?? 0) + cursor
   el('tick').textContent = String(tick).padStart(4, '0')
   scrub.value = String(cursor)
   const s = current().state
@@ -323,17 +436,41 @@ function transport() {
       ? '通关 · 点击接管可重开'
       : !s.hp
         ? '角色倒下 · 退出后重新接管'
-        : `HP ${s.hp} · 弹反 ${s.parries} · WASD / J K Space`
-    : playing || cursor > 0
+        : `HP ${s.hp} · 弹反 ${s.parries}${scene.mechanisms?.keys.length ? ' · 钥匙 ' + s.keyMask.toString(2).replace(/0/g, '').length + '/' + scene.mechanisms.keys.length : ''} · WASD / J K Space`
+    : sampling || playing || cursor > 0
       ? liveMeasurement()
       : ''
 }
 function liveMeasurement() {
   const pack = cases[caseIndex]
   if (!pack) return ''
+  if (sampling) {
+    const shot = (mode === 'healed' ? fixedImages : images)[camera]
+    return (
+      '采样锚点 T=' +
+      current().state.tick +
+      ' · C0' +
+      (camera + 1) +
+      ' · ' +
+      shot.clipped +
+      ' px / 亮度 ' +
+      shot.mean.toFixed(1)
+    )
+  }
   const games = mode === 'compare' && healed ? [bug, healed] : [current()]
   const readings = (measure: (game: Game) => string) => games.map(measure).join(' / ')
   switch (pack.detectedDefect.code) {
+    case 'GOAL_UNREACHABLE':
+      return (
+        '实跑 · ' +
+        readings((g) =>
+          g.state.won
+            ? '已通关'
+            : '距终点 ' +
+              Math.hypot(g.state.x - g.scene.goal.x, g.state.z - g.scene.goal.z).toFixed(2) +
+              ' m',
+        )
+      )
     case 'NAV_STUCK':
       return (
         '位移 ' +
@@ -343,22 +480,46 @@ function liveMeasurement() {
         ' m'
       )
     case 'INPUT_EDGE_LOST':
-      return '弹反触发 ' + readings((g) => String(g.state.parries - pack.initialState.parries)) + ' 次'
+      return (
+        '上升沿逐次锁存 · 弹反触发 ' +
+        readings((g) => String(g.state.parries - pack.initialState.parries)) +
+        ' 次'
+      )
     case 'SOCKET_OFFSET':
       return '腕部到握点 ' + readings((g) => (g.socket().meters * 100).toFixed(1)) + ' cm'
     case 'SPAWN_DAMAGE':
       return '生命值 ' + readings((g) => String(g.state.hp)) + ' HP'
     case 'HIGHLIGHT_CLIP':
       return (
-        '六机位高光 ' +
+        '实时 T=' +
+        current().state.tick +
+        ' · 采样 ' +
+        (images[0]?.tick ?? 0) +
+        '/' +
+        (images.at(-1)?.tick ?? 12) +
+        ' 高光 ' +
         readings((g) => String(visualSummary(g === bug ? images : fixedImages).clipped)) +
         ' px'
       )
     case 'LOW_EXPOSURE':
-      return '平均亮度 ' + readings((g) => visualSummary(g === bug ? images : fixedImages).mean.toFixed(1))
+      return (
+        '实时 T=' +
+        current().state.tick +
+        ' · 采样 ' +
+        (images[0]?.tick ?? 0) +
+        '/' +
+        (images.at(-1)?.tick ?? 12) +
+        ' 平均亮度 ' +
+        readings((g) => visualSummary(g === bug ? images : fixedImages).mean.toFixed(1))
+      )
     default:
       return pack.detectedDefect.code
   }
+}
+function prioritize(items: Replay[]) {
+  return items.sort(
+    (a, b) => Number(b.detectedDefect.severity === 'P0') - Number(a.detectedDefect.severity === 'P0'),
+  )
 }
 function setCase(index: number, restore = false) {
   const pack = cases[index]
@@ -368,13 +529,31 @@ function setCase(index: number, restore = false) {
   playing = false
   scrub.max = String(pack.actions.length)
   scrub.value = '0'
-  el('duration').textContent = '/ ' + String(pack.actions.length).padStart(4, '0')
+  el('duration').textContent = '/ ' + String(pack.initialState.tick + pack.actions.length).padStart(4, '0')
+  const base = images[0]?.tick ?? 0
+  const sampleTick = images.at(-1)?.tick ?? base
+  el('sample-anchors').innerHTML = [...new Set([base, sampleTick])]
+    .map((t) => '<button data-anchor="' + t + '" title="切到视觉盲审的实际采样轨迹">T=' + t + '</button>')
+    .join('')
+  const marks = el('sample-marks')
+  marks.innerHTML = [...new Set([base, sampleTick])]
+    .filter((t) => t >= pack.initialState.tick && t <= pack.initialState.tick + pack.actions.length)
+    .map(
+      (t) =>
+        '<i style="left:' +
+        ((t - pack.initialState.tick) / pack.actions.length) * 100 +
+        '%" title="采样 T=' +
+        t +
+        '"></i>',
+    )
+    .join('')
   if (restore) seek(0)
   if (tab === 'cases') inspector()
 }
 function seek(t: number) {
   const pack = cases[caseIndex]
   if (!pack) return
+  sampling = false
   cursor = Math.max(0, Math.min(Math.floor(t), pack.actions.length))
   bug.reset(pack.initialState)
   healed?.reset(pack.initialState)
@@ -385,6 +564,7 @@ function seek(t: number) {
   transport()
 }
 function advance() {
+  if (sampling) seek(cursor)
   const pack = cases[caseIndex],
     a = pack?.actions[cursor]
   if (!a) return
@@ -408,13 +588,14 @@ function changeMode(next: Mode) {
 }
 function facts() {
   el('scene-title').textContent = scene.title
-  el('scene-id').textContent = 'SCENE ' + ids[scene.id] + ' / ' + (scene.id === 'forge' ? 'GEN' : 'LAB')
-  el('scene-en').textContent = english[scene.id]
+  el('scene-id').textContent =
+    'SCENE ' + ids[templateId(scene)] + ' / ' + (templateId(scene) === 'forge' ? 'GEN' : 'LAB')
+  el('scene-en').textContent = english[templateId(scene)]
   el('seed').textContent = String(scene.seed)
   el('file-path').textContent = sceneFile(scene)
-  select.value = scene.id
+  select.value = templateId(scene)
   el('workshop-button')?.remove()
-  if (scene.id === 'forge') {
+  if (templateId(scene) === 'forge') {
     const b = document.createElement('button')
     b.id = 'workshop-button'
     b.className = 'workshop-trigger'
@@ -433,9 +614,10 @@ async function baseline() {
   before = probe(game)
   images = world.capture(game)
   cases = [...before.cases, ...visualCases(game, images)]
-  world.setGrid(before.stuck)
+  world.setGrid(before)
   if (cases.length) setCase(0)
   game.reset()
+  if (!before.goal.won || !before.goal.connected) lastEvent = 'P0 · GOAL_UNREACHABLE · 出生到终点实跑失败'
   preparing = false
   phase = -1
   timeline()
@@ -444,6 +626,11 @@ async function baseline() {
 }
 async function loadScene(spec: SceneSpec, generatedBy = 'Deterministic Engine', rules = original(spec)) {
   if (busy) throw Error('当前闭环正在执行')
+  clearTimeout(timer)
+  el('toast').hidden = true
+  el('toast').textContent = ''
+  witness = undefined
+  sampling = false
   preparing = true
   playing = false
   manual = false
@@ -467,7 +654,7 @@ async function loadScene(spec: SceneSpec, generatedBy = 'Deterministic Engine', 
   phase = -1
   events = []
   lastEvent = ''
-  review = { source: '', note: '' }
+  review = emptyReview()
   world.showGrid = false
   world.showSocket = false
   world.load(spec)
@@ -489,7 +676,10 @@ async function execute(): Promise<Report> {
   keys.reset()
   mode = 'buggy'
   report = undefined
+  sampling = false
   patch = undefined
+  witness = undefined
+  world.setRepaired()
   healed = undefined
   after = undefined
   fixedImages = []
@@ -507,6 +697,8 @@ async function execute(): Promise<Report> {
     url = '/api/runs/' + run.id
     source?.close()
     source = new EventSource(url + '/events')
+    const stream = source
+    stream.addEventListener('complete', () => stream.close())
     source.onmessage = (e) => ingest([JSON.parse(e.data)])
     ingest(run.events)
     stage(1, 'Playtest Probe 正在执行八向扫描与脉冲输入')
@@ -514,19 +706,24 @@ async function execute(): Promise<Report> {
     const game = window.__GAME_DEBUG__
     game.reset(initial(scene))
     before = probe(game)
-    world.setGrid(before.stuck)
+    world.setGrid(before)
     ingest((await api<{ events: StageEvent[] }>(url + '/probes', { physics: before })).events)
     stage(2, '采集六个无标签 WebGL 机位，等待独立盲审')
     await paint()
     const cameraPlan =
-      imported && ['HIGHLIGHT_CLIP', 'LOW_EXPOSURE'].includes(imported.detectedDefect.code)
+      imported?.visualWitness ??
+      (imported && ['HIGHLIGHT_CLIP', 'LOW_EXPOSURE'].includes(imported.detectedDefect.code)
         ? imported
-        : undefined
+        : { initialState: initial(scene), actions: motionPlan(game) })
     images = world.capture(game, cameraPlan)
     cases = [...before.cases, ...visualCases(game, images)]
     renderFrames()
-    if (imported) cases = [imported, ...cases.filter((c) => c.caseId !== imported!.caseId)]
-    const visual = await api<{ review: typeof review; events: StageEvent[] }>(url + '/vision', {
+    if (imported) cases = prioritize([imported, ...cases.filter((c) => c.caseId !== imported!.caseId)])
+    const visual = await api<{
+      review: typeof review
+      pixels: Omit<VisualFrame, 'image'>[]
+      events: StageEvent[]
+    }>(url + '/vision', {
       frames: images,
       repeatHashes: world.capture(game, cameraPlan).map((f) => f.frameHash),
     })
@@ -537,20 +734,38 @@ async function execute(): Promise<Report> {
     const result = await api<{ patch: Patch; events: StageEvent[] }>(url + '/patch', {})
     patch = result.patch
     ingest(result.events)
-    healed = new Game(scene, patch.rules)
-    world.bind(healed)
-    mode = 'healed'
-    if (cases.length) setCase(Math.min(caseIndex, cases.length - 1))
-    inspector()
-    await paint()
-    const fixed = window.__GAME_DEBUG__
-    after = probe(fixed)
-    fixedImages = world.capture(fixed, cameraPlan)
-    const verification = await api<Verification>(url + '/verify', {
-      physics: after,
-      frames: fixedImages,
-      repeatHashes: world.capture(fixed, cameraPlan).map((f) => f.frameHash),
-    })
+    let verification: Verification
+    for (;;) {
+      healed = new Game(patch.scene ?? scene, patch.rules)
+      world.setRepaired(healed)
+      world.bind(healed)
+      mode = 'healed'
+      if (cases.length) setCase(Math.min(caseIndex, cases.length - 1))
+      inspector()
+      await paint()
+      const fixed = window.__GAME_DEBUG__
+      after = probe(fixed)
+      world.setGrid(after, true)
+      fixedImages = world.capture(fixed, cameraPlan)
+      verification = await api<Verification>(url + '/verify', {
+        physics: after,
+        frames: fixedImages,
+        repeatHashes: world.capture(fixed, cameraPlan).map((f) => f.frameHash),
+      })
+      ingest(verification.events)
+      if (!verification.retry) break
+      patch = verification.patch!
+      stage(3, 'Attempt #' + (verification.attempts.length + 1) + ' · 根据本轮六机位反馈重编补丁')
+    }
+    const signed = (frames: Capture[], meta: Omit<VisualFrame, 'image'>[]) =>
+      frames.map((f, i) => ({ ...meta[i], image: f.image }))
+    witness = {
+      thresholds,
+      initialState: cameraPlan.initialState,
+      actions: cameraPlan.actions,
+      before: signed(images, visual.pixels),
+      after: signed(fixedImages, verification.pixels),
+    }
     const measurements = (shots: Capture[]) => shots.map(({ image: _image, ...pixels }) => pixels)
     report = {
       scene: scene.id,
@@ -570,7 +785,7 @@ async function execute(): Promise<Report> {
     ingest(verification.events)
     phase = -1
     lastEvent = verification.passed
-      ? `回归通过 · ${verification.traces.length} 个确定性重放用例`
+      ? `回归通过 · ${verification.attempts.length} 轮补丁 · ${verification.traces.length} 项重放 · 通关 ${after.goal.tick} T`
       : '回归仍有缺陷 · ' + verification.open.map((d) => d.code).join('、')
     seek(0)
     renderFrames()
@@ -623,16 +838,33 @@ function showDialog(title: string, html: string) {
 function workshop() {
   showDialog(
     '自由造关工坊',
-    `<div class="author-mode"><label for="pitch">一句话描述玩法、地貌与机关</label><select id="author-mode" aria-label="创作方式"><option value="new">新建关卡</option><option value="revise">改造当前关卡</option></select></div><textarea id="pitch" maxlength="800">${esc(scene.prompt || presets[0])}</textarea><div class="inspirations">${['熔岩断桥', '寒夜剑阵', '沙海遗迹'].map((s, i) => `<button data-preset="${i}">${s}</button>`).join('')}</div><p>生成后会立即执行试玩、六机位盲审与补丁回归。<br>当前工程由 ${esc(creator)} 生成，含 ${scene.blocks.length} 个场景碰撞体。</p><details class="source-preview"><summary>查看生成的关卡与规则代码</summary><pre>${esc(emitProgram(scene, healed?.rules || bug.rules))}</pre></details><div class="dialog-actions"><button id="standalone" class="secondary">${icon('download')}单文件 HTML</button><button id="generate" class="primary">${icon('bolt')}生成并自愈</button></div>`,
+    `<div class="author-mode"><label for="pitch">一句话描述玩法、地貌与机关</label><select id="author-mode" aria-label="创作方式"><option value="new">新建关卡</option><option value="revise">改造当前关卡</option></select></div><textarea id="pitch" maxlength="800">${esc(scene.prompt || presets[0])}</textarea><div id="compile-receipt"></div><div class="inspirations">${['熔岩断桥', '寒夜剑阵', '沙海遗迹'].map((s, i) => `<button data-preset="${i}">${s}</button>`).join('')}</div><p>生成后会立即执行试玩、六机位盲审与补丁回归。<br>当前工程由 ${esc(creator)} 生成，含 ${scene.blocks.length} 个场景碰撞体。</p><details class="source-preview"><summary>查看生成的关卡与规则代码</summary><pre>${esc(emitProgram(healed?.scene || scene, healed?.rules || bug.rules))}</pre></details><div class="dialog-actions"><button id="standalone" class="secondary">${icon('download')}单文件 HTML</button><button id="generate" class="primary">${icon('bolt')}生成并自愈</button></div>`,
   )
+  const pitchInput = el<HTMLTextAreaElement>('pitch')
+  const drawReceipt = () => {
+    const text = pitchInput.value.trim()
+    if (!text || text === scene.prompt) {
+      el('compile-receipt').innerHTML = receiptMarkup(scene)
+      return
+    }
+    const draft =
+      el<HTMLSelectElement>('author-mode').value === 'revise' ? reviseDraft(scene, text) : compileDraft(text)
+    el('compile-receipt').innerHTML = receiptMarkup(draft, text, '本地编译预览')
+  }
+  drawReceipt()
+  pitchInput.oninput = drawReceipt
   el<HTMLSelectElement>('author-mode').onchange = () => {
     const pitch = el<HTMLTextAreaElement>('pitch')
     pitch.value = el<HTMLSelectElement>('author-mode').value === 'revise' ? '' : scene.prompt
+    pitch.dispatchEvent(new Event('input'))
     pitch.placeholder = '例如：保留双柱与桥面，把熔岩改成雪峡，并移除落石。'
     pitch.focus()
   }
   for (const b of document.querySelectorAll<HTMLElement>('[data-preset]'))
-    b.onclick = () => (el<HTMLTextAreaElement>('pitch').value = presets[Number(b.dataset.preset)])
+    b.onclick = () => {
+      pitchInput.value = presets[Number(b.dataset.preset)]
+      drawReceipt()
+    }
   btn('generate').onclick = () => {
     const text = el<HTMLTextAreaElement>('pitch').value.trim()
     if (!text) {
@@ -648,7 +880,7 @@ function workshop() {
       const res = await fetch('/standalone.js')
       if (!res.ok) throw Error('独立运行时读取失败')
       const runtime = (await res.text()).replace(/<\/script/gi, '<\\/script')
-      const program = emitProgram(scene, healed?.rules || bug.rules)
+      const program = emitProgram(healed?.scene || scene, healed?.rules || bug.rules)
       const html = `<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(scene.title)}</title><style>*{box-sizing:border-box}body{margin:0;background:#0b0e14;color:#e3eaec;font:15px system-ui}main{height:100dvh;display:flex;flex-direction:column}header,footer{padding:12px 18px;background:#151b24;display:flex;align-items:center;gap:14px;flex-wrap:wrap}strong{color:#f4ab61}canvas{width:100%;flex:1;min-height:0;display:block}button{margin-left:auto;background:#f4ab61;padding:6px 10px;border:0;border-radius:4px}</style><main><header><strong>${esc(scene.title)}</strong><span id="status"></span><button>重新开始</button></header><canvas tabindex="0"></canvas><footer>WASD 移动 · J 挥刀 · K 弹反 · Space 跳跃 · 击败傀儡并抵达山门</footer></main><script>${runtime}</script><script>${program}</script></html>`
       download('webgame-' + scene.seed + '.html', html, 'text/html;charset=utf-8')
       notify('单文件游戏已导出')
@@ -667,7 +899,7 @@ function deploy() {
     <div class="flow-label full">↓　OpenAI 兼容推理接口</div>
     <div><b>Creator / Text</b><small>Qwen3-32B<br>SGLang · :30000</small></div><div><b>Blind Visual Critic</b><small>Qwen2.5-VL-32B<br>SGLang · :30001</small></div></div>
     <p>双模型并驻使用官方 4-bit 权重。含系统与探针的统一内存预算估算为 65–97 GiB。</p>
-    <code class="command">cd deploy/dgx-spark<br>cp .env.dgx-spark.example .env.dgx-spark<br>./launch-sglang-gb10.sh up</code>
+    <code class="command">cd deploy/dgx-spark<br>cp .env.dgx-spark.example .env.dgx-spark<br>./launch-sglang-gb10.sh up<br>./launch-sglang-gb10.sh verify-live</code>
     <div class="deploy-links"><a href="/deploy/dgx-spark/README.md" download>${icon('download', 13)} 部署手册</a><a href="/deploy/dgx-spark/docker-compose.dgx-spark.yml" download>${icon('file', 13)} Compose</a></div>`,
   )
 }
@@ -679,9 +911,23 @@ btn('critic-details').onclick = () => {
         `<tr><td>C0${i + 1} · ${cameraNames[i]}</td><td>${((f.clipped / (f.width * f.height)) * 100).toFixed(2)}%</td><td>${f.contrast}</td><td class="${f.clipped || f.mean < darkLimit ? 'bad' : 'good'}">${f.clipped ? '高光溢出' : f.mean < darkLimit ? '过暗' : 'PASS'}</td></tr>`,
     )
     .join('')
+  const details = review.findings
+    .map(
+      (f) =>
+        '<li>C0' +
+        (f.cameraId + 1) +
+        ' · ' +
+        esc(f.code) +
+        ' · ' +
+        f.metric.toFixed(1) +
+        ' → <code>' +
+        esc(f.suggestedFix) +
+        '</code></li>',
+    )
+    .join('')
   showDialog(
     '六机位盲审记录',
-    `<table class="measure"><thead><tr><th>机位</th><th>过曝率</th><th>对比度 Δ</th><th>判定</th></tr></thead><tbody>${rows}</tbody></table><p>每帧 256 × 144。过曝按 RGB 三通道均 ≥ 248 统计，对比度取亮度直方图 P90 与 P10 之差。</p><p>${esc(review.source || '本地像素探针')} · ${esc(review.note || '基线样本已采集，运行闭环可获得独立盲审记录。')}</p>`,
+    `<table class="measure"><thead><tr><th>机位</th><th>过曝率</th><th>对比度 Δ</th><th>判定</th></tr></thead><tbody>${rows}</tbody></table><p>合格要求六机位均值和最暗机位均 ≥ 56，每机位溢出像素为 0。每帧 256 × 144。过曝按 RGB 三通道均 ≥ 248 统计，对比度取亮度直方图 P90 与 P10 之差。</p><p>${esc(review.source || '本地像素探针')} · ${esc(review.note || '基线样本已采集，运行闭环可获得独立盲审记录。')}</p>${details ? '<h3>驱动首轮补丁的诊断</h3><ul>' + details + '</ul>' : ''}`,
   )
 }
 btn('run').onclick = () => void run().catch(() => {})
@@ -696,14 +942,59 @@ modal.addEventListener('click', (e) => {
 select.onchange = () =>
   void loadScene(sample(select.value as SceneId))
     .then(() => {
-      if (scene.id === 'forge') workshop()
+      if (templateId(scene) === 'forge') workshop()
     })
     .catch((e) => notify(e.message))
-btn('export').onclick = () => {
+function portable(): Replay | undefined {
   const pack = cases[caseIndex]
-  if (pack) {
-    download(pack.caseId + '.json', JSON.stringify(pack, null, 2), 'application/json')
-    notify('已导出 ' + pack.caseId + '.json')
+  if (!pack || !witness || !healed || !before || !after) return undefined
+  return {
+    ...pack,
+    schemaVersion: '1.1',
+    engineVersion: ENGINE_VERSION,
+    rules: bug.rules,
+    beforeRules: bug.rules,
+    afterRules: healed.rules,
+    afterScene: healed.scene,
+    visualWitness: witness,
+    playthrough: { before: before.goal.actions, after: after.goal.actions },
+  }
+}
+btn('export').onclick = async () => {
+  try {
+    if (!portable()) await run()
+    const pack = portable()
+    if (pack) {
+      download(pack.caseId + '.json', JSON.stringify(pack, null, 2) + '\n', 'application/json')
+      notify('已导出 ' + pack.caseId + '.json')
+    }
+  } catch (error) {
+    notify((error as Error).message)
+  }
+}
+function showSample(t: number, index: number) {
+  if (busy || preparing) return
+  playing = manual = false
+  keys.active = false
+  const plan = witness ?? { initialState: initial(scene), actions: motionPlan(new Game(scene, bug.rules)) }
+  for (const game of [bug, healed])
+    if (game) {
+      game.reset(plan.initialState)
+      for (const action of plan.actions.slice(0, t - plan.initialState.tick))
+        game.step(action.dt, action.input)
+    }
+  sampling = true
+  cursor = Math.max(0, Math.min(Number(scrub.max), t - (cases[caseIndex]?.initialState.tick || 0)))
+  camera = index
+  world.setCamera(camera)
+  renderFrames()
+  controls()
+}
+el('sample-anchors').onclick = (event) => {
+  const target = (event.target as HTMLElement).closest<HTMLElement>('[data-anchor]')
+  if (target) {
+    const t = Number(target.dataset.anchor)
+    showSample(t, t === (images[0]?.tick ?? 0) ? 4 : 5)
   }
 }
 for (const k of ['buggy', 'healed', 'compare'] as Mode[]) btn(k).onclick = () => changeMode(k)
@@ -716,6 +1007,10 @@ el('strip').addEventListener('click', (e) => {
   const n = (e.target as HTMLElement).closest<HTMLElement>('[data-camera]')
   if (n && world) {
     camera = Number(n.dataset.camera)
+    if (sampling) {
+      showSample(images[camera].tick, camera)
+      return
+    }
     world.setCamera(camera)
     renderFrames()
   }
@@ -846,7 +1141,8 @@ async function boot() {
       load: (id) => loadScene(sample(id)),
       generate,
       report: () => report,
-      replay: () => cases[caseIndex],
+      replay: () => portable() ?? cases[caseIndex],
+      grids: () => world.gridEvidence(),
       seek,
       gpu: () => world.gpu(),
       ready: () => !preparing && !busy,

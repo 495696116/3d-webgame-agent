@@ -3,26 +3,40 @@ import { type Replay, type Rules, hash, distance } from '../src/core/model'
 import { createRig, gripDistance } from '../src/core/rig'
 import { darkLimit, visualSummary, type Pixels } from '../src/core/probes'
 
-export function replayWitness(c: Replay, rules: Rules, images: Pixels[]) {
-  const states = replayStates(c, rules),
+export function replayWitness(c: Replay, rules: Rules, images: Pixels[], scene = c.scene) {
+  const states = replayStates(c, rules, scene),
     last = states.at(-1)!,
     first = states[0],
     visual = visualSummary(images)
-  const mirror = replayStates(c, rules)
+  const mirror = replayStates(c, rules, scene)
   let measurement = 0,
     failed = false,
     unit = ''
   switch (c.detectedDefect.code) {
+    case 'GOAL_UNREACHABLE':
+      measurement = Number(last.won)
+      failed = !last.won
+      unit = 'won'
+      break
     case 'NAV_STUCK':
       measurement = Math.max(...states.map((s) => distance(first, s)))
       failed = measurement < 0.02
       unit = 'm'
       break
-    case 'INPUT_EDGE_LOST':
+    case 'INPUT_EDGE_LOST': {
+      let held = first.held,
+        rising = 0
+      for (const a of c.actions)
+        for (const e of [...(a.input.edges || [])].sort((a, b) => a.ms - b.ms)) {
+          if (e.ms < 0 || e.ms > a.dt) continue
+          if (e.down && !held) rising++
+          held = e.down
+        }
       measurement = last.parries - first.parries
-      failed = measurement < c.actions.flatMap((a) => a.input.edges || []).filter((e) => e.down).length
+      failed = measurement < rising
       unit = 'taps'
       break
+    }
     case 'SOCKET_OFFSET':
       measurement = gripDistance(createRig(), rules.socketY).meters
       failed = measurement > 0.08
@@ -39,7 +53,7 @@ export function replayWitness(c: Replay, rules: Rules, images: Pixels[]) {
       unit = 'px'
       break
     case 'LOW_EXPOSURE':
-      measurement = visual.mean
+      measurement = visual.minCameraMean
       failed = measurement < darkLimit
       unit = 'luma'
       break

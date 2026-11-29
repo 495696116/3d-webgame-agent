@@ -1,3 +1,4 @@
+import { platformPosition } from './mechanics'
 import {
   bounded,
   direction8,
@@ -77,6 +78,12 @@ export function initial(scene: SceneSpec): State {
     rockX: 0,
     rockZ: -1,
     rockPhase: 0,
+    keyMask: 0,
+    gateOpen: !scene.mechanisms?.gate,
+    onPlatform: false,
+    platformVisited: false,
+    jumped: false,
+    rockWave: 0,
     won: false,
   }
 }
@@ -116,7 +123,19 @@ export class Game {
     const dx = bounded(input.x || 0, -1, 1),
       dz = bounded(input.z || 0, -1, 1),
       len = Math.max(1, Math.hypot(dx, dz))
-    const p = walk(s, (dx / len) * seconds * 3.6, (dz / len) * seconds * 3.6, scene, this.rules)
+    const mechanics = scene.mechanisms
+    const platform = mechanics?.platform && platformPosition(mechanics.platform, s.tick)
+    const nextPlatform = mechanics?.platform && platformPosition(mechanics.platform, s.tick + 1)
+    const carrier = s.onPlatform && platform && nextPlatform ? nextPlatform.x - platform.x : 0
+    const p = walk(
+      { x: s.x + carrier, z: s.z },
+      (dx / len) * seconds * 3.6,
+      (dz / len) * seconds * 3.6,
+      scene,
+      this.rules,
+    )
+    const gate = mechanics?.gate
+    if (gate && !s.gateOpen && Math.abs(p.z - gate.z) < 0.35) p.z = s.z
     const traveled = distance(s, p)
     s.moving = traveled > 0.001
     s.stride = (s.stride + traveled * 5.5) % (Math.PI * 2)
@@ -124,27 +143,42 @@ export class Game {
     s.z = p.z
     if (dx || dz) s.facing = Math.atan2(dx, dz)
     const previous = s.held
-    let rising = false
+    let rising = 0
     for (const edge of [...(input.edges || [])].sort((a, b) => a.ms - b.ms)) {
       if (edge.ms < 0 || edge.ms > dt) continue
-      if (edge.down && !s.held) rising = true
+      if (edge.down && !s.held) rising++
       s.held = edge.down
     }
     s.parryTicks = Math.max(0, s.parryTicks - 1)
     s.attackTicks = Math.max(0, s.attackTicks - 1)
     s.hitTicks = Math.max(0, s.hitTicks - 1)
-    if (this.rules.parry === 'latch-edge' ? rising : s.held && !previous) {
-      s.parries++
+    const triggers = this.rules.parry === 'latch-edge' ? rising : Number(s.held && !previous)
+    if (triggers) {
+      s.parries += triggers
       s.parryTicks = 9
     }
     if (input.attack && !s.attackTicks) {
       s.attackTicks = 14
       if (Math.hypot(s.x - s.enemyX, s.z - s.enemyZ) < 1.8) s.enemyHp = Math.max(0, s.enemyHp - 1)
     }
-    if (input.jump && s.y === 0) s.vy = 5
+    const onDeck =
+      nextPlatform && Math.abs(s.x - nextPlatform.x) <= 0.84 && Math.abs(s.z - nextPlatform.z) <= 0.57
+    const floor = onDeck ? nextPlatform!.y : 0
+    if (input.jump && (s.y === 0 || s.onPlatform)) {
+      s.vy = 5
+      s.jumped = true
+    }
     s.vy -= 13.5 * seconds
-    s.y = Math.max(0, s.y + s.vy * seconds)
-    if (!s.y) s.vy = 0
+    s.y = Math.max(floor, s.y + s.vy * seconds)
+    s.onPlatform = !!onDeck && s.y === floor
+    s.platformVisited ||= s.onPlatform
+    if (s.y === floor) s.vy = 0
+    mechanics?.keys.forEach((key, i) => {
+      if (distance(s, key) <= 0.45) s.keyMask |= 1 << i
+    })
+    s.gateOpen =
+      !gate ||
+      (s.keyMask === (1 << mechanics!.keys.length) - 1 && (!mechanics!.platformRequired || s.platformVisited))
     const damage = (n: number) => {
       if (!s.hitTicks && s.y < 0.55) {
         s.hp = Math.max(0, s.hp - n)
@@ -176,18 +210,21 @@ export class Game {
       if (s.rockPhase === 0) {
         s.rng = (Math.imul(s.rng, 1664525) + 1013904223) >>> 0
         s.rockX = s.x + (s.rng / 4294967296 - 0.5) * 1.4
-        s.rockZ = s.z - 0.8
+        const waves = mechanics?.waves || 1
+        s.rockWave = Math.min(waves - 1, Math.max(0, Math.floor(((5.65 - s.z) / 11.3) * waves)))
+        s.rockZ = waves === 1 ? s.z - 0.8 : 5.65 - ((s.rockWave + 0.5) * 11.3) / waves
       }
-      if (s.rockPhase === 46 && Math.hypot(s.x - s.rockX, s.z - s.rockZ) < 0.9) damage(15)
-      s.rockPhase = (s.rockPhase + 1) % 90
+      if (s.rockPhase === 46 - 2 * s.rockWave && Math.hypot(s.x - s.rockX, s.z - s.rockZ) < 0.9) damage(15)
+      s.rockPhase = (s.rockPhase + 1) % (90 - 4 * s.rockWave)
     }
-    s.won = distance(s, scene.goal) < 0.65 && s.enemyHp <= 0
+    s.won =
+      distance(s, scene.goal) < 0.65 && s.enemyHp <= 0 && s.gateOpen && (!mechanics?.jumpRequired || s.jumped)
     s.tick++
     return this.getState()
   }
 }
-export function replayStates(pack: Replay, rules = pack.rules) {
-  const game = new Game(pack.scene, rules)
+export function replayStates(pack: Replay, rules = pack.rules, scene = pack.scene) {
+  const game = new Game(scene, rules)
   const states = [game.reset(pack.initialState)]
   for (const a of pack.actions) {
     if (a.tick !== game.state.tick) throw Error('Replay tick sequence is discontinuous')
@@ -199,9 +236,12 @@ export const frame = (tick: number, input: Input = {}) => ({ tick, dt: DT, input
 export function navCells(scene: SceneSpec) {
   // Flood-fill the nominal center-point navigation mesh from the entrance.
   const spacing = 0.25,
-    start = { x: 0, z: 4 },
+    start = {
+      x: Math.round(scene.spawn.x / spacing) * spacing,
+      z: Math.round(scene.spawn.z / spacing) * spacing,
+    },
     queue = [start],
-    visited = new Set(['0,4'])
+    visited = new Set([String(start.x) + ',' + start.z])
   for (let at = 0; at < queue.length; at++) {
     for (const d of direction8) {
       const p = { x: queue[at].x + d.x * spacing, z: queue[at].z + d.z * spacing },

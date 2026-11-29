@@ -1,6 +1,6 @@
 {
   "name": "3d-webgame-agent",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "description": "A deterministic Three.js creator, playtest and visual repair workbench",
   "type": "module",
   "private": true,

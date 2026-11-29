@@ -30,9 +30,9 @@ export const template = `
     <div class="overlays"><button id="grid" title="八向碰撞热力网格" aria-label="八向碰撞热力网格">${i('grid')}</button><button id="socket" title="骨骼握点探针线框" aria-label="骨骼握点探针线框">${i('bone')}</button><button id="expand" title="展开视口" aria-label="展开视口">${i('expand')}</button></div>
     <button class="takeover" id="manual">${i('game')}<span>接管试玩</span></button>
    </div>
-   <div class="transport"><button id="replay" aria-label="重放缺陷序列" title="重放缺陷序列" disabled>${i('play', 12)}</button><button id="step" aria-label="逐帧前进" title="逐帧前进" disabled>${i('step', 13)}</button><b>TICK <strong id="tick">0000</strong></b><input id="scrub" type="range" aria-label="重放帧号" min="0" max="0" value="0"><span id="duration">/ 0000</span><label>SEED <strong id="seed">—</strong></label></div>
+   <div class="transport"><button id="replay" aria-label="重放缺陷序列" title="重放缺陷序列" disabled>${i('play', 12)}</button><button id="step" aria-label="逐帧前进" title="逐帧前进" disabled>${i('step', 13)}</button><b>TICK <strong id="tick">0000</strong></b><div class="scrub-track"><span id="sample-marks"></span><input id="scrub" type="range" aria-label="重放帧号" min="0" max="0" value="0"></div><span id="duration">/ 0000</span><label>SEED <strong id="seed">—</strong></label><div id="sample-anchors" title="视觉采样锚点"></div></div>
   </article>
-  <article class="panel film-panel"><div class="panelhead"><h2>${i('film')}多机位盲审</h2><button id="critic-details" class="panel-meta" title="查看六机位像素统计与盲审记录">6-CAMERA CONTACT SHEET ${i('chevron', 12)}</button></div><div class="strip" id="strip"></div></article>
+  <article class="panel film-panel"><div class="panelhead"><h2>${i('film')}多机位盲审<small id="film-version"></small></h2><button id="critic-details" class="panel-meta" title="查看六机位像素统计与盲审记录">6-CAMERA CONTACT SHEET ${i('chevron', 12)}</button></div><div class="strip" id="strip"></div></article>
  </section>
  <aside class="rightcol">
   <article class="panel agent-panel"><div class="panelhead"><h2>${i('network')}Agent 协同链路</h2><span class="counter" id="stage-counter">0 / 4</span></div><div class="stages" id="stages"></div><div class="run-foot">${i('terminal', 13)}<span id="event-line" role="status">正在装载场景契约</span></div></article>

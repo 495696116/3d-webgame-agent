@@ -1,6 +1,9 @@
+import { feature, mechanisms, nouns, quantity, type Mechanisms } from './mechanics'
+import type { VisualWitness } from './visual'
 import { rules as ridgeRules } from '../../scenes/ridge/rules'
 import { rules as bridgeRules } from '../../scenes/bridge/rules'
 import { rules as forgeRules } from '../../scenes/forge/rules'
+export const ENGINE_VERSION = '2.0.0'
 export const DT = 1000 / 60
 export const DEFAULT_SEED = 20261129
 export const RADIUS = 0.36
@@ -17,7 +20,8 @@ export interface Block extends Point {
   kind: 'rail' | 'stele' | 'pillar'
 }
 export interface SceneSpec {
-  id: SceneId
+  id: string
+  template?: SceneId
   title: string
   seed: number
   biome: Biome
@@ -26,6 +30,7 @@ export interface SceneSpec {
   goal: Point
   blocks: Block[]
   hazards: Point[]
+  mechanisms?: Mechanisms
   enemy: boolean
   rocks: boolean
 }
@@ -66,15 +71,27 @@ export interface State extends Point {
   rockX: number
   rockZ: number
   rockPhase: number
+  keyMask: number
+  gateOpen: boolean
+  onPlatform: boolean
+  platformVisited: boolean
+  jumped: boolean
+  rockWave: number
   won: boolean
 }
 export interface Defect {
-  severity: 'P1' | 'P2'
+  severity: 'P0' | 'P1' | 'P2'
   code: string
   evidence: string
 }
 export interface Replay {
-  schemaVersion: '1.0'
+  schemaVersion: '1.0' | '1.1'
+  engineVersion?: string
+  beforeRules?: Rules
+  afterRules?: Rules
+  afterScene?: SceneSpec
+  visualWitness?: VisualWitness
+  playthrough?: { before: Replay['actions']; after: Replay['actions'] }
   caseId: string
   seed: number
   initialState: State
@@ -139,6 +156,9 @@ export interface Blueprint {
   pillars?: number
   enemy?: boolean
   rocks?: boolean
+  keys?: number
+  movingPlatform?: boolean
+  rockWaves?: number
 }
 export function generate(prompt: string, proposal: Blueprint = {}): SceneSpec {
   const seed = hash(prompt),
@@ -152,23 +172,13 @@ export function generate(prompt: string, proposal: Blueprint = {}): SceneSpec {
         : /沙|漠|日落|desert|sand/i.test(prompt)
           ? 'sand'
           : 'jade'
-  const match = prompt.match(/([一二三四五六七八两双\d]+)\s*(?:根|座|个)?\s*(?:石)?柱|(\d+)\s*pillars?/i)
-  const digit: Record<string, number> = {
-    一: 1,
-    二: 2,
-    两: 2,
-    双: 2,
-    三: 3,
-    四: 4,
-    五: 5,
-    六: 6,
-    七: 7,
-    八: 8,
-  }
-  const raw = match?.[1] || match?.[2] || ''
-  const pillars = Math.round(
-    bounded(Number(proposal.pillars) || digit[raw] || Number(raw) || 2 + Math.floor(rng() * 4), 1, 8),
-  )
+  const pillars =
+    quantity(
+      prompt,
+      '(?:根|座|个)?(?:玄武|石)?柱|pillars?',
+      Math.round(bounded(proposal.pillars || 0, 0, 8)),
+      8,
+    ) || 2 + Math.floor(rng() * 4)
   const blocks = Array.from({ length: pillars }, (_, i) =>
     block(
       (i % 2 ? 1 : -1) * (1.8 + rng() * 0.6),
@@ -180,6 +190,7 @@ export function generate(prompt: string, proposal: Blueprint = {}): SceneSpec {
     ),
   )
   const spawn = { x: +(rng() - 0.5).toFixed(3), z: 3.6 }
+  const rocks = feature(prompt, nouns.rocks, proposal.rocks)
   return {
     id: 'forge',
     title: (typeof proposal.title === 'string' && proposal.title.trim()
@@ -193,13 +204,18 @@ export function generate(prompt: string, proposal: Blueprint = {}): SceneSpec {
     goal: { x: +(rng() - 0.5).toFixed(3), z: -5 },
     blocks,
     hazards: [{ ...spawn }, { x: (rng() - 0.5) * 2.6, z: 0.7 - rng() * 2 }],
-    enemy:
-      typeof proposal.enemy === 'boolean'
-        ? proposal.enemy
-        : /追|傀儡|守卫|战|敌|enemy|chase|guard/i.test(prompt),
-    rocks: typeof proposal.rocks === 'boolean' ? proposal.rocks : /落石|陨|坠|rock|meteor/i.test(prompt),
+    enemy: feature(prompt, nouns.enemy, proposal.enemy),
+    rocks,
+    mechanisms: mechanisms(prompt, rocks, {
+      keys: proposal.keys,
+      platform: proposal.movingPlatform,
+      waves: proposal.rockWaves,
+    }),
   }
 }
+export function templateId(s: SceneSpec): SceneId {
+  return s.id === 'ridge' || s.id === 'bridge' || s.id === 'forge' ? s.id : s.template || 'forge'
+}
 export function original(s: SceneSpec): Rules {
-  return { ...{ ridge: ridgeRules, bridge: bridgeRules, forge: forgeRules }[s.id] } as Rules
+  return { ...{ ridge: ridgeRules, bridge: bridgeRules, forge: forgeRules }[templateId(s)] } as Rules
 }

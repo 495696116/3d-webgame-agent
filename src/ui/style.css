@@ -1378,3 +1378,167 @@ dialog.drawer::backdrop {
   margin-top: 8px;
   font-size: 10px;
 }
+
+.scrub-track {
+  position: relative;
+  flex: 1;
+  min-width: 28px;
+  display: flex;
+  align-items: center;
+  height: 20px;
+}
+.scrub-track input {
+  width: 100%;
+  margin: 0;
+}
+#sample-marks {
+  position: absolute;
+  left: 7px;
+  right: 7px;
+  top: 0;
+  pointer-events: none;
+}
+#sample-marks i {
+  position: absolute;
+  width: 1px;
+  height: 5px;
+  background: #76c9af;
+}
+#sample-anchors {
+  display: flex;
+  gap: 3px;
+}
+.transport #sample-anchors button {
+  width: auto;
+  min-width: 0;
+  height: 18px;
+  padding: 0 3px;
+  color: #a4deca;
+  border: 1px solid #36504b;
+  font: 9px var(--mono);
+}
+.compile-receipt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  margin: 8px 0;
+  font-size: 11px;
+}
+.compile-receipt span {
+  background: #233b35;
+  color: #a3debf;
+  border: 1px solid #36544c;
+  border-radius: 3px;
+  padding: 2px 5px;
+}
+.compile-receipt small {
+  width: 100%;
+  color: #e0ac74;
+}
+.attempt {
+  font: 10px var(--mono);
+  padding: 5px 10px;
+  border-bottom: 1px solid var(--line);
+}
+.attempt.good {
+  color: #9eddbe;
+}
+.attempt.bad {
+  color: #ecac80;
+}
+#toast {
+  top: 54px;
+  right: 16px;
+  bottom: auto;
+  left: auto;
+  transform: none;
+  pointer-events: none;
+}
+@media (min-width: 1000px) and (min-height: 620px) {
+  #app {
+    height: 100dvh;
+    display: flex;
+    flex-direction: column;
+  }
+  .mast,
+  .work-title,
+  .statusbar,
+  .film-panel,
+  .view-tools,
+  .transport,
+  .panelhead,
+  .stages,
+  .run-foot {
+    flex-shrink: 0;
+  }
+  main {
+    width: 100%;
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .workgrid {
+    flex: 1;
+    min-height: 0;
+  }
+  .leftcol,
+  .rightcol {
+    min-height: 0;
+  }
+  .viewport-panel {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+  }
+  .viewport-panel .viewport {
+    flex: 1;
+    min-height: 0;
+    height: auto;
+  }
+  .film-panel {
+    flex: 0 0 auto;
+  }
+  .rightcol .inspector {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .inspector-tabs {
+    flex: none;
+  }
+  #inspector-content {
+    flex: 1;
+    min-height: 0;
+    max-height: none;
+    overflow: auto;
+  }
+  .viewport-panel.wide .viewport {
+    flex: 1;
+  }
+}
+@media (max-width: 580px) {
+  #sample-anchors {
+    gap: 1px;
+  }
+  .transport #sample-anchors button {
+    font-size: 8px;
+  }
+  .transport {
+    gap: 4px;
+  }
+}
+
+#inspector-content > .compile-receipt {
+  margin: 5px 10px 3px;
+  font-size: 10px;
+  gap: 3px;
+}
+
+#film-version {
+  font-size: 9px;
+  font-weight: 400;
+  color: #97a6ae;
+}

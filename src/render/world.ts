@@ -1,3 +1,5 @@
+import { platformPosition } from '../core/mechanics'
+import type { Physics } from '../core/probes'
 import * as T from 'three'
 import { Game, initial } from '../core/engine'
 import { DT, type Point, type Rules, type SceneSpec, type State } from '../core/model'
@@ -62,6 +64,7 @@ function disposeScene(scene: T.Object3D) {
   const mats = new Set<T.Material>(),
     geos = new Set<T.BufferGeometry>()
   scene.traverse((o) => {
+    if (o instanceof T.InstancedMesh) o.dispose()
     if (o instanceof T.Mesh || o instanceof T.Line || o instanceof T.Points) {
       geos.add(o.geometry)
       for (const m of Array.isArray(o.material) ? o.material : [o.material]) mats.add(m)
@@ -107,13 +110,20 @@ export class World {
   private probeLine!: T.Line
   private anchors: T.Mesh[] = []
   private grid = new T.Group()
+  private fixedGrid = new T.Group()
+  private repaired?: Game
+  private alternate?: World
+  private ownsRenderer: boolean
+  private keyMeshes: T.Mesh[] = []
+  private gate?: T.Mesh
+  private platform?: T.Mesh
   private scratch = document.createElement('canvas')
   private bytes = new Uint8Array(WIDTH * HEIGHT * 4)
   private pose = 0
   private yaw = 0
   private zoom = 1
   private lastShadowRules = ''
-  private resizing: ResizeObserver
+  private resizing?: ResizeObserver
   width = 1
   height = 1
   showGrid = false
@@ -121,48 +131,57 @@ export class World {
   constructor(
     public canvas: HTMLCanvasElement,
     public spec: SceneSpec,
+    shared?: { renderer: T.WebGLRenderer; environment: T.WebGLRenderTarget },
   ) {
-    this.renderer = new T.WebGLRenderer({
-      canvas,
-      antialias: true,
-      alpha: false,
-      powerPreference: 'high-performance',
-      preserveDrawingBuffer: false,
-    })
+    this.ownsRenderer = !shared
+    this.renderer =
+      shared?.renderer ??
+      new T.WebGLRenderer({
+        canvas,
+        antialias: true,
+        alpha: false,
+        powerPreference: 'high-performance',
+        preserveDrawingBuffer: false,
+      })
     this.renderer.autoClear = true
     this.renderer.shadowMap.enabled = true
     this.renderer.shadowMap.type = T.PCFSoftShadowMap
     this.renderer.shadowMap.autoUpdate = false
     this.post.add(new T.Mesh(new T.PlaneGeometry(2, 2), this.shader))
-    const env = new T.Scene()
-    env.background = new T.Color(0.18, 0.24, 0.26)
-    // HDR area emitters reflected by the PBR canopy. Their radiance is convolved by PMREM.
-    for (const [x, y, z, size, energy] of [
-      [-3, 6, 3, 5, 85],
-      [4, 3, -4, 3.6, 56],
-      [-2, 2, -6, 2, 34],
-    ]) {
-      const panel = new T.Mesh(
-        new T.PlaneGeometry(size, size * 0.68),
-        new T.MeshBasicMaterial({
-          color: new T.Color(energy, energy * 0.98, energy * 0.95),
-          side: T.DoubleSide,
-        }),
-      )
-      panel.position.set(x, y, z)
-      panel.lookAt(0, 0, 0)
-      env.add(panel)
+    if (shared) this.environment = shared.environment
+    else {
+      const env = new T.Scene()
+      env.background = new T.Color(0.18, 0.24, 0.26)
+      // HDR area emitters reflected by the PBR canopy. Their radiance is convolved by PMREM.
+      for (const [x, y, z, size, energy] of [
+        [-3, 6, 3, 5, 85],
+        [4, 3, -4, 3.6, 56],
+        [-2, 2, -6, 2, 34],
+      ]) {
+        const panel = new T.Mesh(
+          new T.PlaneGeometry(size, size * 0.68),
+          new T.MeshBasicMaterial({
+            color: new T.Color(energy, energy * 0.98, energy * 0.95),
+            side: T.DoubleSide,
+          }),
+        )
+        panel.position.set(x, y, z)
+        panel.lookAt(0, 0, 0)
+        env.add(panel)
+      }
+      const pmrem = new T.PMREMGenerator(this.renderer)
+      this.environment = pmrem.fromScene(env, 0.03, 0.1, 30)
+      pmrem.dispose()
+      disposeScene(env)
     }
-    const pmrem = new T.PMREMGenerator(this.renderer)
-    this.environment = pmrem.fromScene(env, 0.03, 0.1, 30)
-    pmrem.dispose()
-    disposeScene(env)
     this.scratch.width = WIDTH
     this.scratch.height = HEIGHT
     this.load(spec)
-    this.resizing = new ResizeObserver(() => this.resize())
-    this.resizing.observe(canvas)
-    this.resize()
+    if (!shared) {
+      this.resizing = new ResizeObserver(() => this.resize())
+      this.resizing.observe(canvas)
+      this.resize()
+    }
   }
   resize() {
     const r = this.canvas.getBoundingClientRect(),
@@ -180,6 +199,12 @@ export class World {
     disposeScene(this.scene)
     this.scene = new T.Scene()
     this.grid = new T.Group()
+    this.fixedGrid = new T.Group()
+    this.repaired = undefined
+    this.alternate?.dispose()
+    this.alternate = undefined
+    this.keyMeshes = []
+    this.gate = this.platform = undefined
     this.spec = spec
     this.pose = 0
     this.yaw = 0
@@ -270,21 +295,63 @@ export class World {
       this.scene.add(marker)
       return marker
     })
-    this.scene.add(this.ring, this.rock, this.groundShadow, this.probeLine, this.grid)
+    this.scene.add(this.ring, this.rock, this.groundShadow, this.probeLine, this.grid, this.fixedGrid)
+    const m = spec.mechanisms
+    if (m) {
+      this.keyMeshes = m.keys.map((k) => {
+        const mesh = new T.Mesh(
+          new T.TorusGeometry(0.18, 0.055, 6, 12),
+          new T.MeshStandardMaterial({ color: 0xffcc60, emissive: 0x895f12 }),
+        )
+        const stem = new T.Mesh(new T.BoxGeometry(0.075, 0.3, 0.075), mesh.material)
+        stem.position.y = -0.26
+        mesh.add(stem)
+        mesh.position.set(k.x, 0.78, k.z)
+        this.scene.add(mesh)
+        return mesh
+      })
+      if (m.gate) {
+        this.gate = new T.Mesh(
+          new T.BoxGeometry(6.2, 1.5, 0.25),
+          new T.MeshStandardMaterial({ color: 0x916d47, metalness: 0.28, roughness: 0.7 }),
+        )
+        this.gate.position.set(m.gate.x, 0.8, m.gate.z)
+        this.scene.add(this.gate)
+      }
+      if (m.platform) {
+        this.platform = new T.Mesh(
+          new T.BoxGeometry(1.68, 0.18, 1.14),
+          new T.MeshStandardMaterial({ color: 0x568888, metalness: 0.3, roughness: 0.56 }),
+        )
+        this.scene.add(this.platform)
+      }
+    }
     this.renderer.shadowMap.needsUpdate = true
   }
-  setGrid(stuck: Point[]) {
-    disposeScene(this.grid)
-    this.grid.clear()
-    const lines: T.Vector3[] = []
-    for (let x = -3; x <= 3; x += 0.5) lines.push(v(x, 0.14, -5.5), v(x, 0.14, 5.5))
-    for (let z = -5.5; z <= 5.5; z += 0.5) lines.push(v(-3, 0.14, z), v(3, 0.14, z))
-    this.grid.add(
-      new T.LineSegments(
-        new T.BufferGeometry().setFromPoints(lines),
-        new T.LineBasicMaterial({ color: 0x75d9ae, transparent: true, opacity: 0.54 }),
-      ),
+  setGrid(physics: Physics, fixed = false): void {
+    if (fixed && this.alternate) return this.alternate.setGrid(physics, true)
+    const layer = fixed ? this.fixedGrid : this.grid
+    disposeScene(layer)
+    layer.clear()
+    const { grid, stuck, goal } = physics
+    const cells = new T.InstancedMesh(
+      new T.PlaneGeometry(0.205, 0.205),
+      new T.MeshBasicMaterial({ color: 0x56ca9b, transparent: true, opacity: 0.31, depthWrite: false }),
+      grid.length,
     )
+    cells.name = 'reachable'
+    const transform = new T.Matrix4().makeRotationX(-Math.PI / 2)
+    grid.forEach((p, i) => cells.setMatrixAt(i, transform.setPosition(p.x, 0.14, p.z)))
+    layer.add(cells)
+    if (goal.path.length > 1) {
+      const line = new T.Line(
+        new T.BufferGeometry().setFromPoints(goal.path.map((p) => v(p.x, 0.25, p.z))),
+        new T.LineBasicMaterial({ color: goal.won ? 0x84ffe0 : 0xff6854, depthTest: false }),
+      )
+      line.name = 'goal-route'
+      line.renderOrder = 4
+      layer.add(line)
+    }
     if (stuck.length) {
       const m = new T.InstancedMesh(
         new T.BoxGeometry(0.234, 0.045, 0.234),
@@ -293,8 +360,37 @@ export class World {
       )
       stuck.forEach((p, i) => m.setMatrixAt(i, new T.Matrix4().makeTranslation(p.x, 0.19, p.z)))
       m.renderOrder = 3
-      this.grid.add(m)
+      m.name = 'stuck'
+      layer.add(m)
     }
+  }
+  setRepaired(game?: Game) {
+    this.repaired = game
+    const separate =
+      game && game.scene !== this.spec && JSON.stringify(game.scene) !== JSON.stringify(this.spec)
+    if (
+      this.alternate &&
+      (!separate || JSON.stringify(this.alternate.spec) !== JSON.stringify(game!.scene))
+    ) {
+      this.alternate.dispose()
+      this.alternate = undefined
+    }
+    if (separate) {
+      this.alternate ??= new World(this.canvas, game.scene, {
+        renderer: this.renderer,
+        environment: this.environment,
+      })
+      this.alternate.repaired = game
+    }
+  }
+  gridEvidence() {
+    return [this.grid, this.alternate?.fixedGrid ?? this.fixedGrid].map((layer) => ({
+      cells: (layer.getObjectByName('reachable') as T.InstancedMesh | undefined)?.count || 0,
+      stuck: (layer.getObjectByName('stuck') as T.InstancedMesh | undefined)?.count || 0,
+      route:
+        (layer.getObjectByName('goal-route') as T.Line | undefined)?.geometry.getAttribute('position')
+          .count || 0,
+    }))
   }
   setCamera(i: number) {
     this.pose = i
@@ -302,7 +398,7 @@ export class World {
     this.zoom = 1
   }
   bind(game: Game) {
-    game.rig = this.hero
+    game.rig = this.alternate && game === this.repaired ? this.alternate.hero : this.hero
   }
   orbit(dx: number) {
     this.yaw += dx * 0.009
@@ -335,11 +431,23 @@ export class World {
     this.scenery.crystal.rotation.y = s.tick * 0.024
     this.scenery.crystal.position.y = 2.47 + Math.sin(s.tick * 0.04) * 0.1
     this.rock.visible = this.spec.rocks && s.rockPhase < 54
-    this.rock.position.set(s.rockX, Math.max(0.15, 4 - s.rockPhase * 0.083), s.rockZ)
+    this.rock.position.set(s.rockX, Math.max(0.15, 4 - s.rockPhase * (3.85 / (46 - 2 * s.rockWave))), s.rockZ)
     this.ring.visible = s.parryTicks > 0 || s.attackTicks > 0
     this.ring.position.set(s.x, s.y + 0.93, s.z)
     this.ring.rotation.set(s.attackTicks ? 1.2 : 0.25, s.facing, s.tick * 0.14)
-    this.grid.visible = overlays && this.showGrid
+    const fixed = this.repaired?.rules === r
+    this.grid.visible = overlays && this.showGrid && !fixed
+    this.fixedGrid.visible = overlays && this.showGrid && fixed
+    const level = fixed ? this.repaired!.scene : this.spec
+    this.keyMeshes.forEach((mesh, i) => {
+      mesh.visible = !(s.keyMask & (1 << i))
+      mesh.rotation.y = s.tick * 0.035
+    })
+    if (this.gate) this.gate.visible = !s.gateOpen
+    if (this.platform && level.mechanisms?.platform) {
+      const deck = platformPosition(level.mechanisms.platform, s.tick)
+      this.platform.position.set(deck.x, deck.y - 0.05, deck.z)
+    }
     this.playerMarker.visible = overlays && this.spec.id === 'ridge' && (this.showGrid || this.split)
     this.playerMarker.position.set(s.x, 0.17, s.z)
     this.playerMarker.material.color.setHex(r.collision === 'reject-manifold' ? 0xff9f48 : 0x56f2b9)
@@ -405,6 +513,16 @@ export class World {
     target: T.WebGLRenderTarget | null,
     interact: boolean,
   ) {
+    if (this.alternate && r === this.repaired?.rules) {
+      const alt = this.alternate
+      alt.yaw = this.yaw
+      alt.zoom = this.zoom
+      alt.showGrid = this.showGrid
+      alt.showSocket = this.showSocket
+      alt.split = this.split
+      alt.draw(s, r, i, w, h, x, target, interact)
+      return
+    }
     this.sync(s, r, interact)
     this.view(i, s, w / h, interact)
     this.hdr.setSize(w, h)
@@ -465,13 +583,16 @@ export class World {
     return ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : String(gl.getParameter(gl.RENDERER))
   }
   dispose() {
-    this.resizing.disconnect()
+    this.alternate?.dispose()
+    this.resizing?.disconnect()
     this.shadowLight.shadow.dispose()
     disposeScene(this.scene)
     disposeScene(this.post)
     this.output.dispose()
     this.hdr.dispose()
-    this.environment.dispose()
-    this.renderer.dispose()
+    if (this.ownsRenderer) {
+      this.environment.dispose()
+      this.renderer.dispose()
+    }
   }
 }

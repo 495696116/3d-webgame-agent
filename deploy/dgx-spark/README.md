@@ -17,6 +17,7 @@ cp .env.dgx-spark.example .env.dgx-spark
 ./launch-sglang-gb10.sh config
 ./launch-sglang-gb10.sh up
 ./launch-sglang-gb10.sh status
+./launch-sglang-gb10.sh verify-live
 ```
 
 启动脚本先等待工作台与探针池就绪，再顺序载入两个模型，避免两个加载峰值重叠。每个模型有独立健康检查。大模型首次下载超时时，可查看日志并再次执行 `up`，已有分片会复用。默认示例固定了 ARM64/CUDA 13 镜像标签和两个 AWQ 检查点的权重修订。 [SGLang ARM64 镜像](https://hub.docker.com/layers/lmsysorg/sglang/v0.5.18-cu130/images/sha256-db37df8aded8fa169f7264404f3c893672f8046609a4a43d15bedcb4f63d692a?tab=layers)
@@ -44,6 +45,21 @@ curl -fsS http://127.0.0.1:30000/v1/models
 curl -fsS http://127.0.0.1:30001/v1/models
 ```
 
+## 两个在线模型的验收凭证
+
+在 Spark 本机运行下列命令。Python 3 标准库直接访问 Compose 发布到回环地址的两个端口，并调用工作台的同一套生产适配器。命令会输出可存档的 JSON，任何环节失败都会以非零状态退出。
+
+```sh
+set -o pipefail
+./launch-sglang-gb10.sh verify-live | tee gb10-live-verification.txt
+```
+
+1. 文本端口 `30000` 必须用已配置的 Qwen3 服务返回本轮随机口令。请求启用 JSON 并通过 `chat_template_kwargs.enable_thinking=false` 关闭思考。
+2. 视觉端口 `30001` 接收现场生成的随机纯色 PNG。请求只传图像，模型要读出颜色。两个端点均需返回匹配的模型名、完整的停止原因及可解析 JSON。
+3. 工作台再通过 `POST /api/verify-live` 请求文本蓝图与单图盲审，应用层的两个结果都必须满足 `provider=dgx`、`fallback=false`。只有三项全过，最后一行才会打印 `LIVE_MODELS_VERIFIED`。此记录可配合 `nvidia-smi` 和服务日志记录实际常驻权重及内存高水位。
+
+`offline` 会先停掉此 Compose 项目的 `text`、`vision`，随后以确定性模式启动工作台及浏览器池。此模式可验收真实物理、PNG 像素和 AST 自愈。探针的 `GET /health` 每次创建无头浏览器 WebGL 2 上下文，在帧缓冲清屏并读回一个像素，返回 Chromium 版本、渲染器及 RGBA。浏览器或上下文不可用返回 HTTP 503。
+
 ## 一次完整验收
 
 ```sh
@@ -57,11 +73,11 @@ curl -fsS -H 'Content-Type: application/json' -d '{"prompt":"雪夜四柱古桥�
 node -e "const r=require('./creator-job.json'); console.log(r.passed,r.gpu,r.review,r.traces)"
 ```
 
-服务就绪后也可以打开 `http://127.0.0.1:4580/` 并点击「一键运行四阶自愈闭环」。`/api/backend` 报告配置；实际是否完成 VL 调用以此次运行的 `review.source` 与 `review.note` 为准。`/jobs` 启动真实 Chromium、等待 WebGL 抓帧并返回证据和可下载的重放包。并发槽占满时返回 HTTP 429，可在一个任务结束后重试。
+服务就绪后也可以打开 `http://127.0.0.1:4580/` 并点击「一键运行四阶自愈闭环」。`/api/backend` 报告配置；实际 VL 调用可检查当前作业的 `review.provider`、`review.fallback` 和 `review.findings`。`/jobs` 启动真实 Chromium、等待 WebGL 抓帧并返回证据和可下载的重放包。并发槽占满时返回 HTTP 429，可在一个任务结束后重试。
 
 容器默认通过 ANGLE SwiftShader 执行 WebGL 2，使浏览器绘制和推理显存开销可以独立预算。`gpu` 字段记录实际后端。需要使用 GB10 图形驱动时，为 `probes` 服务添加 `gpus: all` 与环境变量 `NVIDIA_DRIVER_CAPABILITIES=graphics,display,utility,compute`、`CHROMIUM_ANGLE=gl-egl`，重建后检查 `gpu` 返回值与容器 EGL 驱动。桌面浏览器可直接用本机硬件 WebGL 2 打开工作台。
 
-在仓库根目录可单独复验 ARM64 的工作台与探针池。测试脚本创建隔离的 Docker 网络，逐一执行三个样板后回收测试容器和网络。 [已记录的容器验收](../../docs/acceptance.linux-arm64.json)
+在仓库根目录可单独复验 ARM64 的工作台与探针池。测试脚本创建隔离的 Docker 网络，逐一执行三个样板和原始封路 P0 夹具，并核实离线模式拒绝双模型在线认证，最后回收测试容器和网络。 [已记录的容器验收](../../docs/acceptance.linux-arm64.json)
 
 ```sh
 docker build --platform linux/arm64 --build-arg NODE_IMAGE=node:24.20.0-bookworm --target studio -t local/webgame-agent:review-arm64 .

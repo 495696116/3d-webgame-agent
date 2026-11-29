@@ -1,3 +1,4 @@
+import { pixelFindings, type Critique, type Finding } from '../src/core/visual'
 import type { Blueprint } from '../src/core/model'
 import type { Capture } from '../src/core/probes'
 type Env = Record<string, string | undefined>
@@ -45,9 +46,81 @@ export function provider(env: Env = process.env) {
     visionModel,
   }
 }
-async function completion(vision: boolean, messages: unknown[]) {
+type Field = {
+  type: string
+  enum?: string[]
+  minimum?: number
+  maximum?: number
+  minLength?: number
+  maxLength?: number
+}
+const blueprintFields: Record<string, Field> = {
+  title: { type: 'string', minLength: 1, maxLength: 30 },
+  biome: { type: 'string', enum: ['jade', 'frost', 'ember', 'sand'] },
+  pillars: { type: 'integer', minimum: 1, maximum: 8 },
+  enemy: { type: 'boolean' },
+  rocks: { type: 'boolean' },
+  keys: { type: 'integer', minimum: 0, maximum: 8 },
+  movingPlatform: { type: 'boolean' },
+  rockWaves: { type: 'integer', minimum: 0, maximum: 6 },
+}
+const findingFields: Record<string, Field> = {
+  cameraId: { type: 'integer', minimum: 0, maximum: 5 },
+  code: { type: 'string', enum: ['HIGHLIGHT_CLIP', 'LOW_EXPOSURE'] },
+  severity: { type: 'string', enum: ['P2'] },
+  metric: { type: 'number', minimum: 0, maximum: 36864 },
+  suggestedFix: { type: 'string', enum: ['roughen-canopy', 'reduce-exposure', 'raise-exposure'] },
+}
+const objectSchema = (properties: Record<string, unknown>) => ({
+  type: 'object',
+  properties,
+  required: Object.keys(properties),
+  additionalProperties: false,
+})
+function validFields(value: unknown, fields: Record<string, Field>) {
+  if (
+    !value ||
+    typeof value !== 'object' ||
+    Array.isArray(value) ||
+    Object.keys(value).length !== Object.keys(fields).length
+  )
+    return false
+  return Object.entries(fields).every(([k, f]) => {
+    const v = (value as Record<string, unknown>)[k]
+    if (f.type === 'integer' || f.type === 'number')
+      return (
+        typeof v === 'number' &&
+        Number.isFinite(v) &&
+        (f.type !== 'integer' || Number.isInteger(v)) &&
+        v >= f.minimum! &&
+        v <= f.maximum!
+      )
+    if (f.type === 'string')
+      return (
+        typeof v === 'string' &&
+        v.trim().length >= (f.minLength || 1) &&
+        v.length <= (f.maxLength || 100) &&
+        (!f.enum || f.enum.includes(v))
+      )
+    return typeof v === 'boolean'
+  })
+}
+function reason(error: unknown) {
+  const e = error as Error
+  if (e.name === 'TimeoutError' || e.name === 'AbortError') return 'timeout'
+  if (e instanceof SyntaxError || e.message.startsWith('schema_error')) return 'schema_error'
+  return e.message.startsWith('HTTP ') ? 'http_error ' + e.message : 'transport_error'
+}
+async function completion(vision: boolean, messages: unknown[], schema: ReturnType<typeof objectSchema>) {
   const backend = provider(),
-    url = (vision ? backend.visionBase : backend.textBase).replace(/\/$/, '') + '/chat/completions'
+    model = vision ? backend.visionModel : backend.textModel
+  const url = (vision ? backend.visionBase : backend.textBase).replace(/\/$/, '') + '/chat/completions'
+  const cloudQwen = backend.name === 'modelscope' || backend.name === 'dashscope'
+  const textQwen = !vision && (cloudQwen || /qwen3/i.test(model))
+  const response_format =
+    cloudQwen || vision
+      ? { type: 'json_object' }
+      : { type: 'json_schema', json_schema: { name: 'level_blueprint', strict: true, schema } }
   const result = await fetch(url, {
     method: 'POST',
     headers: {
@@ -56,64 +129,129 @@ async function completion(vision: boolean, messages: unknown[]) {
     },
     signal: AbortSignal.timeout(Number(process.env.INFERENCE_TIMEOUT_MS) || 60000),
     body: JSON.stringify({
-      model: vision ? backend.visionModel : backend.textModel,
+      model,
       messages,
-      temperature: 0.15,
+      temperature: 0.1,
       max_tokens: 1200,
-      ...(backend.name === 'modelscope' || backend.name === 'dashscope' ? { enable_thinking: false } : {}),
+      response_format,
+      ...(textQwen
+        ? cloudQwen
+          ? { enable_thinking: false }
+          : { chat_template_kwargs: { enable_thinking: false } }
+        : {}),
     }),
   })
   if (!result.ok) throw Error('HTTP ' + result.status)
   const body = await result.json(),
-    output = body.choices?.[0]?.message?.content
-  if (typeof output !== 'string' || !output.trim()) throw Error('模型未返回文本')
-  return output.replace(/<think>[\s\S]*?<\/think>/g, '').trim()
+    choice = body.choices?.[0]
+  if (
+    body.provider === 'offline' ||
+    body.fallback === true ||
+    choice?.finish_reason === 'length' ||
+    typeof choice?.message?.content !== 'string'
+  )
+    throw Error('schema_error')
+  return JSON.parse(choice.message.content.trim())
 }
-export async function createBlueprint(prompt: string): Promise<{ blueprint: Blueprint; source: string }> {
+export async function createBlueprint(
+  prompt: string,
+): Promise<{ blueprint: Blueprint; provider: string; source: string; fallback: boolean; error?: string }> {
   const p = provider()
-  if (!p.active) return { blueprint: {}, source: p.label }
+  const local = {
+    blueprint: {} as Blueprint,
+    provider: 'offline',
+    fallback: false,
+    source: p.label,
+    error: undefined as string | undefined,
+  }
+  if (!p.active) return local
   try {
-    const output = await completion(false, [
-      {
-        role: 'system',
-        content:
-          'Translate the game pitch into one playable level. Return only a JSON object with title (Chinese, ≤16 chars), biome (jade|frost|ember|sand), pillars (integer 1 through 8), enemy (boolean), rocks (boolean).',
-      },
-      { role: 'user', content: prompt },
-    ])
-    const start = output.indexOf('{'),
-      end = output.lastIndexOf('}'),
-      obj = JSON.parse(output.slice(start, end + 1))
-    if (
-      !obj ||
-      Array.isArray(obj) ||
-      typeof obj !== 'object' ||
-      !['jade', 'frost', 'ember', 'sand'].includes(obj.biome)
+    const schema = objectSchema(blueprintFields)
+    const obj = await completion(
+      false,
+      [
+        {
+          role: 'system',
+          content:
+            'Compile the level as JSON matching ' +
+            JSON.stringify(schema) +
+            '. Respect negation. No rocks means rockWaves=0; rocks requires 1–6 waves.',
+        },
+        { role: 'user', content: prompt },
+      ],
+      schema,
     )
-      throw Error('蓝图格式无效')
-    return { blueprint: obj, source: p.label + ' · ' + p.textModel }
+    if (!validFields(obj, blueprintFields) || !!obj.rockWaves !== obj.rocks) throw Error('schema_error')
+    return {
+      blueprint: obj as Blueprint,
+      source: p.label + ' · ' + p.textModel,
+      provider: p.name,
+      fallback: false,
+    }
   } catch (e) {
-    return { blueprint: {}, source: 'Deterministic Engine · 在线生成回退 (' + (e as Error).message + ')' }
+    const error = reason(e)
+    return { ...local, error, fallback: true, source: 'Deterministic Engine · 在线生成回退 (' + error + ')' }
   }
 }
-export async function blindReview(frames: Capture[]) {
-  const p = provider()
-  if (!p.active) return { source: '像素直方图', note: '六个无标签机位已完成像素采样。' }
+export async function blindReview(frames: Capture[]): Promise<Critique> {
+  const p = provider(),
+    measured = pixelFindings(frames)
+  const local: Critique = {
+    source: '像素直方图',
+    provider: 'offline',
+    fallback: false,
+    note: '逐机位曝光阈值复算，' + measured.length + ' 条诊断。',
+    findings: measured,
+  }
+  if (!p.active) return local
   try {
-    // No build label, prompt, defect list or scene parameters reach the visual reviewer.
+    const schema = objectSchema({
+      findings: { type: 'array', maxItems: 12, items: objectSchema(findingFields) },
+    })
     const content: unknown[] = [
       {
         type: 'text',
-        text: '独立盲审六个游戏机位。用简短中文指出可见的局部过曝、过暗、角色与物件可读性问题，并给出机位编号。',
+        text:
+          'Blindly inspect the following unlabelled camera images in supplied order, zero indexed. Return JSON matching ' +
+          JSON.stringify(schema) +
+          '. Estimate clipped pixel count or mean luminance. Suggest one actionable correction per failing camera and code.',
       },
     ]
     for (const f of frames) content.push({ type: 'image_url', image_url: { url: f.image } })
-    const note = await completion(true, [{ role: 'user', content }])
-    return { source: p.visionModel, note: note.slice(0, 1200) }
+    const out = await completion(true, [{ role: 'user', content }], schema)
+    if (
+      !out ||
+      Object.keys(out).length !== 1 ||
+      !Array.isArray(out.findings) ||
+      out.findings.length > 12 ||
+      !out.findings.every(
+        (f: Finding) =>
+          validFields(f, findingFields) &&
+          f.cameraId < frames.length &&
+          (f.code === 'LOW_EXPOSURE') === (f.suggestedFix === 'raise-exposure'),
+      )
+    )
+      throw Error('schema_error')
+    let matched = 0
+    const findings = measured.map((f) => {
+      const opinion = out.findings.find((v: Finding) => v.cameraId === f.cameraId && v.code === f.code)
+      if (!opinion) return f
+      matched++
+      return { ...f, suggestedFix: opinion.suggestedFix as Finding['suggestedFix'] }
+    })
+    return {
+      source: p.visionModel,
+      provider: p.name,
+      fallback: false,
+      findings,
+      note: 'VL 提出 ' + out.findings.length + ' 条建议，' + matched + ' 条与独立 PNG 测量匹配并交给补丁器。',
+    }
   } catch (e) {
     return {
+      ...local,
+      fallback: true,
       source: '像素直方图 · 在线盲审回退',
-      note: '视觉端点 ' + (e as Error).message + '，保留逐像素测量。',
+      note: reason(e) + ' · 已使用逐机位测量。',
     }
   }
 }

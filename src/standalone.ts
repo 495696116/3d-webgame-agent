@@ -32,7 +32,7 @@ function startGeneratedLevel(scene: SceneSpec, rules: Rules) {
         ? '通关 · 已抵达山门'
         : s.hp <= 0
           ? '试炼结束 · 可重新开始'
-          : `HP ${s.hp}   ·   弹反 ${s.parries}   ·   傀儡 ${s.enemyHp > 0 ? '存活' : '已清场'}`
+          : `HP ${s.hp}   ·   弹反 ${s.parries}   ·   钥匙 ${s.keyMask.toString(2).replace(/0/g, '').length}/${scene.mechanisms?.keys.length || 0}  ·   傀儡 ${s.enemyHp > 0 ? '存活' : '已清场'}`
       requestAnimationFrame(render)
     }
     requestAnimationFrame(render)

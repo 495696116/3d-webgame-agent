@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
-import { mkdir, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 const { values } = parseArgs({
@@ -20,7 +20,7 @@ const network = 'webgame-review-' + randomUUID().slice(0, 8),
 const common = ['--rm', '--pull', 'never', '--platform', values.platform, '--network', network]
 // This function is serialized into the probe container. It only reaches the two
 // services on the temporary internal bridge and publishes no host ports.
-async function exercise() {
+async function exercise(fixture) {
   for (const url of ['http://workbench:4580/api/health', 'http://127.0.0.1:4581/health']) {
     let ready = false
     for (let i = 0; i < 60 && !ready; i++) {
@@ -31,6 +31,14 @@ async function exercise() {
     }
     if (!ready) throw Error('Health check timed out: ' + url)
   }
+  const health = await (await fetch('http://127.0.0.1:4581/health')).json()
+  if (
+    !health.ok ||
+    !health.webgl?.version?.includes('WebGL 2') ||
+    !health.webgl.chromium ||
+    Math.abs(health.webgl.rgba[1] - 128) > 1
+  )
+    throw Error('probe WebGL readiness failed')
   const results = []
   for (const scene of ['ridge', 'bridge', 'forge']) {
     const response = await fetch('http://127.0.0.1:4581/jobs', {
@@ -52,10 +60,47 @@ async function exercise() {
       clipped: r.clipped,
       spawnDamage: r.spawnDamage,
       luminance: r.luminance,
+      goal: r.goal,
+      attempts: r.attempts,
+      minCameraMean: r.minCameraMean,
       traces: r.traces,
     })
   }
-  console.log(JSON.stringify(results))
+  const { browser, openWorkbench, summarize } = await import('./scripts/browser.mjs')
+  const instance = await browser()
+  let blockedGoal
+  try {
+    const page = await instance.newPage()
+    await openWorkbench(page)
+    await page.locator('#cases-tab').click()
+    await page
+      .locator('#replay-file')
+      .setInputFiles({
+        name: 'audit-blocked-goal.json',
+        mimeType: 'application/json',
+        buffer: Buffer.from(fixture),
+      })
+    await page.waitForFunction(
+      () =>
+        window.__WORKBENCH__.ready() &&
+        window.__WORKBENCH__.replay()?.detectedDefect.code === 'GOAL_UNREACHABLE',
+    )
+    blockedGoal = summarize(await page.evaluate(() => window.__WORKBENCH__.run()))
+    if (
+      !blockedGoal.passed ||
+      blockedGoal.goal[0].won ||
+      !blockedGoal.goal[1].won ||
+      !blockedGoal.geometry.length
+    )
+      throw Error('ARM64 P0 goal regression failed')
+  } finally {
+    await instance.close()
+  }
+  const liveCheck = await fetch('http://workbench:4580/api/verify-live', { method: 'POST' })
+  const live = await liveCheck.json()
+  if (liveCheck.status !== 409 || live.provider !== 'offline' || live.verified !== false)
+    throw Error('offline provider reported live completion')
+  console.log(JSON.stringify({ results, health, blockedGoal, live }))
 }
 docker('network', 'create', '--internal', network)
 try {
@@ -89,8 +134,24 @@ try {
     values.probes,
   )
   created.push(pool)
-  const runs = JSON.parse(
-    docker('exec', pool, 'node', '--input-type=module', '-e', 'await (' + exercise.toString() + ')()'),
+  const fixture = await readFile(
+    new URL('../tests/fixtures/audit-blocked-goal.json', import.meta.url),
+    'utf8',
+  )
+  const {
+    results: runs,
+    health,
+    blockedGoal,
+    live,
+  } = JSON.parse(
+    docker(
+      'exec',
+      pool,
+      'node',
+      '--input-type=module',
+      '-e',
+      'await (' + exercise.toString() + ')(' + JSON.stringify(fixture) + ')',
+    ),
   )
   const report = {
     at: new Date().toISOString(),
@@ -98,6 +159,13 @@ try {
     network: 'internal Docker bridge',
     inference: 'offline',
     browser: docker('exec', pool, 'chromium', '--version'),
+    health,
+    blockedGoal,
+    live,
+    images: {
+      workbench: docker('image', 'inspect', '--format', '{{.Id}}', values.workbench),
+      probes: docker('image', 'inspect', '--format', '{{.Id}}', values.probes),
+    },
     runs,
   }
   const path = resolve(values.output)

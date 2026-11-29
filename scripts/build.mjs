@@ -9,9 +9,13 @@ await writeFile('dist/web/THIRD_PARTY_NOTICES.txt', notices.join('\n\n'))
 const deployDir = 'deploy/dgx-spark'
 await mkdir('dist/web/' + deployDir, { recursive: true })
 await Promise.all(
-  ['README.md', 'docker-compose.dgx-spark.yml', 'launch-sglang-gb10.sh', '.env.dgx-spark.example'].map(
-    (name) => copyFile(deployDir + '/' + name, 'dist/web/' + deployDir + '/' + name),
-  ),
+  [
+    'README.md',
+    'docker-compose.dgx-spark.yml',
+    'launch-sglang-gb10.sh',
+    'verify-live.py',
+    '.env.dgx-spark.example',
+  ].map((name) => copyFile(deployDir + '/' + name, 'dist/web/' + deployDir + '/' + name)),
 )
 await build({
   entryPoints: ['server/http.ts'],

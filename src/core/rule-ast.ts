@@ -54,7 +54,11 @@ export function parseRules(source: string) {
         ? !['slide-project', 'reject-manifold'].includes(String(value))
         : key === 'parry'
           ? !['latch-edge', 'sample-held'].includes(String(value))
-          : typeof value !== 'number' || !Number.isFinite(value) || Math.abs(value) > 10
+          : typeof value !== 'number' ||
+            !Number.isFinite(value) ||
+            Math.abs(value) > 10 ||
+            (key !== 'socketY' && value < 0) ||
+            ((key === 'roughness' || key === 'metalness') && value > 1)
     )
       throw Error('规则参数不在支持范围内')
     spans.set(key, [prop.value.start, prop.value.end])

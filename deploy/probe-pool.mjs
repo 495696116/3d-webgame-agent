@@ -16,13 +16,46 @@ async function ensureBrowser() {
       })
   return shared
 }
+let readiness
+async function checkWebGL() {
+  const instance = await ensureBrowser(),
+    page = await instance.newPage()
+  try {
+    const gpu = await page.evaluate(() => {
+      const gl = document.createElement('canvas').getContext('webgl2')
+      if (!gl || gl.isContextLost()) throw Error('WebGL 2 context unavailable')
+      gl.clearColor(0.25, 0.5, 0.75, 1)
+      gl.clear(gl.COLOR_BUFFER_BIT)
+      const rgba = new Uint8Array(4)
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, rgba)
+      if (gl.getError() !== gl.NO_ERROR || Math.abs(rgba[1] - 128) > 1)
+        throw Error('WebGL framebuffer readback failed')
+      const ext = gl.getExtension('WEBGL_debug_renderer_info')
+      return {
+        version: gl.getParameter(gl.VERSION),
+        renderer: gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER),
+        rgba: [...rgba],
+      }
+    })
+    return { chromium: instance.version(), ...gpu }
+  } finally {
+    await page.close()
+  }
+}
 const server = createServer(async (req, res) => {
   const send = (status, body) => {
     res.writeHead(status, { 'Content-Type': 'application/json' })
     res.end(JSON.stringify(body))
   }
   if (req.method === 'GET' && req.url === '/health') {
-    send(200, { ok: true, active, limit })
+    try {
+      readiness ??= checkWebGL().finally(() => {
+        readiness = undefined
+      })
+      send(200, { ok: true, active, limit, webgl: await readiness })
+    } catch (e) {
+      send(503, { ok: false, active, limit, error: e.message })
+    }
     return
   }
   if (req.method !== 'POST' || req.url !== '/jobs') {

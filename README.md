@@ -1,4 +1,4 @@
-# 3D WebGame Agent
+# 3D WebGame Agent 2.0
 
 魔搭 × Qoder × 盛趣游戏「AI+∞ 第三期：AI 造游戏」参赛作品。这个 MIT 工作台让创作者输入一句玩法构想，生成可玩的 Three.js 关卡，再观察 Agent 怎样找到缺陷、修改规则，并用原来的输入复测。
 
@@ -22,7 +22,7 @@ npm start
 
 ## 实机结果
 
-以下数据来自 1280 × 720 的 Chromium / Apple M5 Pro Metal 验收。浏览器与服务端独立核对物理结果，服务端从 PNG 重新计算像素。每次运行都会重新采样。 [逐用例 JSON 记录](docs/acceptance.apple-metal.json)
+以下数据来自 1280 × 720 的 Chromium / Apple M5 Pro Metal 验收。浏览器与服务端独立核对物理结果，服务端从 PNG 重新计算像素。山道首次调整反射增益后仍有 624 个白点，下一轮根据残余机位诊断同时调整粗糙度、金属度及反射强度，降至 0。每次运行都会重新采样。 [逐用例 JSON 记录](docs/acceptance.apple-metal.json)
 
 | 场景与验收项 | 修前 | 修后 | 数据来源 |
 | --- | ---: | ---: | --- |
@@ -30,23 +30,24 @@ npm start
 | 山道，六机位死白高光 | 682 px | 0 px | 6 × 256 × 144，RGB 三通道均 ≥ 248 |
 | 寒桥，8 ms 弹反脉冲 | 0 / 12 | 12 / 12 | 60 Hz tick 内事件注入 |
 | 寒桥，腕部到握柄距离 | 38.2 cm | 3.1 cm | Three.js 骨骼与握柄世界坐标 |
+| 封路审计夹具，出生到终点 | BFS 阻断，Bot 在第 73 tick 停下 | 开路后第 115 tick 通关 | 原始 8 m 横墙与修后 2.9 m 墙体各自实跑 |
 | 熔桥，出生首帧扣血 | 20 HP | 0 HP | 初始快照及第一步状态 |
-| 熔桥，六机位平均亮度 | 37.9 / 255 | 98.6 / 255 | 显示变换后的亮度直方图 |
+| 熔桥，六机位平均亮度 | 37.9 / 255 | 82.2 / 255 | 显示变换后的亮度直方图 |
 
 同一套三场景在隔离的 Linux ARM64 工作台与 Chromium 探针池容器中也通过。SwiftShader 实测山道高光为 688 → 0 px，卡死点仍为 14 → 0。 [ARM64 容器实测](docs/acceptance.linux-arm64.json)
 
-山道和寒桥是面向回归测试的可玩缺陷夹具。工坊默认样板提供第三个可交互工程，也可从输入生成新工程。离线创作器支持四种地貌、一到八根柱、追击、落石和确定性布局变体；在线创作器可用模型把自然语言翻译成同一蓝图。当前实现与实测边界见[工程手记](docs/工程手记.md)。
+山道和寒桥是面向回归测试的可玩缺陷夹具。工坊默认样板提供第三个可交互工程，也可从输入生成新工程。离线创作器支持四种地貌、一到八根柱、追击、最多六段落石、可搭乘的移动平台、最多八把钥匙和带门禁的山门。工坊对账单展示已编译机制、数量上限及未编译片段；在线创作器可用模型把自然语言翻译成同一蓝图。完整开发过程、现场录像、截图和实测边界见手记。 [六节开发者实践手记](docs/开发者实践手记.md) · [探针实现笔记](docs/工程手记.md)
 
 ## 四阶闭环
 
 | 阶段 | 输入 | 执行与证据 |
 | --- | --- | --- |
 | Creator | 样板工程或自然语言蓝图 | 装载场景与规则模块，生成种子、碰撞体、可玩目标和独立关卡程序 |
-| Playtest Probe | `window.__GAME_DEBUG__` | 读取状态，洪泛网格，规划八向步进、脉冲序列和出生帧检查，生成可重放用例 |
+| Playtest Probe | `window.__GAME_DEBUG__` | 读取状态，洪泛网格，验证出生点经钥匙、门到终点的连续胶囊路径，在 900 tick 内用真实输入驱动通关，另测八向步进、跨帧短按及出生伤害，生成可重放用例 |
 | Blind Visual Critic | 同一 WebGL 场景的六个固定机位 | 抓取无损 PNG，计算过曝、亮度与 P90−P10 对比度。可调用视觉模型，输入只含图像和盲审问题 |
-| Self-Heal & Regression | 物理与图像反馈 | 在 AST 中修订规则字面量，生成源码 Diff，热应用到独立实例，并逐条重放原用例 |
+| Self-Heal & Regression | 物理与图像反馈 | 消费机位诊断，生成 AST 规则修改与阻断墙几何改动。每个候选均重跑物理、Bot 与六机位，最多四轮，所有断言通过才结束 |
 
-SSE 传递实际阶段事件。未配置推理服务时，规则引擎按实测反馈生成补丁。失败断言会保留在回归报告中。在线调用超时或模型返回无效蓝图时，工作台记录原因并回退到本地生成或像素诊断。画面、测量以及逻辑断言始终在本地工程内执行。
+界面可切换修前及修后网格，每侧使用对应的可达格、卡点及终点路线。T=0 和 T=12 按钮可恢复盲审器实际使用的起始状态与动作，两者相机编号分别为 C05 和 C06。双态 Diff 保留每轮补丁和实跑结论。SSE 传递实际阶段事件。未配置推理服务时，规则引擎按实测反馈生成补丁。失败断言会保留在回归报告中。在线调用超时或模型返回无效蓝图时，工作台记录原因并回退到本地生成或像素诊断。画面、测量以及逻辑断言始终在本地工程内执行。
 
 ## 重放与自动化
 
@@ -54,20 +55,26 @@ SSE 传递实际阶段事件。未配置推理服务时，规则引擎按实测�
 
 | 字段 | 用途 |
 | --- | --- |
-| `schemaVersion`、`caseId`、`seed` | 协议版本 `1.0`、缺陷用例及场景种子 |
+| `schemaVersion`、`caseId`、`seed` | 新导出为 `1.1`，兼容 `1.0`，保存缺陷用例与场景种子 |
 | `initialState` | 包含 tick 和 RNG 的完整起始快照 |
 | `actions[]` | 依次执行的 `{tick, dt, input}` |
 | `detectedDefect` | `{severity, code, evidence}`，证据含实际测量值 |
-| `scene`、`rules` | 可移植的工程蓝图与缺陷版本参数 |
+| `scene`、`rules`、`engineVersion` | 原始工程、规则及引擎版本。可使用外部场景 ID 和受支持的历史参数 |
+| `beforeRules`、`afterRules`、`afterScene` | 两个可独立执行的版本，包含修后的碰撞几何 |
+| `playthrough` | 机器人分别从出生点执行的两份完整通关尝试 |
+| `visualWitness` | 独立采样轨迹和阈值、前后各六张内嵌 PNG、机位编号、tick、亮度、溢出像素与 PNG SHA-256 |
+
+CLI 读取导出包，解码全部 PNG 并重算直方图、SHA-256 与双态物理断言，再执行实际通关轨迹。视觉部分复验包内采样，可在工作台导入并运行闭环重新绘制 GPU 画面。`1.0` 文件迁移缺失的状态字段，仅在原始规则缺项时按样板补齐。
 
 需要浏览器测试时，macOS 默认选择已安装的 Google Chrome 并请求 ANGLE Metal。Linux 默认找系统 Chromium 并使用 SwiftShader。可设置 `CHROMIUM_PATH` 指向可执行文件，或运行 `npx playwright-core install chromium` 安装对应版本。下列浏览器命令需要工作台已运行。
 
-仓库附带从工作台界面实际导出的六个用例。可直接载入其中一个 JSON，或在终端复算第 42 帧。 [重放包目录](examples/replays) · [帧间短按用例](examples/replays/parry-interframe-drop.json)
+仓库附带从工作台界面实际导出的七个用例。可直接载入其中一个 JSON，或在终端复算第 42 帧。 [重放包目录](examples/replays) · [帧间短按用例](examples/replays/parry-interframe-drop.json)
 
 ```sh
 mkdir -p artifacts
 npm test
 npm run replay -- examples/replays/parry-interframe-drop.json --tick 42
+npm run replay -- examples/replays/goal-unreachable.json --side after
 npm run probe -- --scene bridge --output artifacts/bridge-report.json --replay artifacts/bridge-case.json
 npm run replay -- artifacts/bridge-case.json --tick 42
 npm run probe -- --prompt '冰峡中的四柱剑阵，带追击守卫'
@@ -76,7 +83,7 @@ npm run test:e2e -- --out artifacts/review-1280w
 npm run test:e2e -- --metal --out artifacts/metal --report artifacts/metal.json
 ```
 
-`npm test` 检查缺陷可达性、动作与骨骼测量、AST 改写、无副作用的复测、生成和改造、序列化重放以及 OpenAI 兼容 HTTP 协议。`test:e2e` 从界面点击运行按钮，验证双态播放、进度条、单步、导出、键盘接管、六机位图像和部署抽屉；它在断网的独立浏览器上下文里重新打开下载的 HTML 游戏。脚本写出六张固定尺寸截图和机器可读报告。
+`npm test` 检查缺陷可达性、动作与骨骼测量、AST 改写、无副作用的复测、生成和改造、序列化重放以及 OpenAI 兼容 HTTP 协议。`test:e2e` 从界面点击运行按钮，验证双态播放、进度条、单步、导出、键盘接管、六机位图像和部署抽屉；它在断网的独立浏览器上下文里重新打开下载的 HTML 游戏。它也检查三种桌面尺寸、控制台与请求、16 轮 GPU buffer 计数，以及原始封路夹具从检出 P0 到实际通关的完整过程。脚本写出六张固定尺寸截图和机器可读报告。
 
 ## 配置推理端点
 

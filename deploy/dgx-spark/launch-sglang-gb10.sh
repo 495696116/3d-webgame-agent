@@ -19,7 +19,9 @@ case "${1:-up}" in
     "${stack[@]}" up -d --wait --wait-timeout 3600 text
     "${stack[@]}" up -d --wait --wait-timeout 3600 vision
     "${stack[@]}" ps ;;
+  verify-live) python3 verify-live.py ;;
   offline)
+    "${stack[@]}" stop text vision
     AI_PROVIDER=offline "${stack[@]}" up -d --build --wait workbench probes ;;
   bf16-text)
     check_gpu
@@ -32,5 +34,5 @@ case "${1:-up}" in
   status) "${stack[@]}" ps ;;
   logs) "${stack[@]}" logs --tail=80 "${@:2}" ;;
   down) "${stack[@]}" down ;;
-  *) echo "usage: $0 {config|up|offline|bf16-text|bf16-vision|status|logs|down}" >&2; exit 2 ;;
+  *) echo "usage: $0 {config|up|verify-live|offline|bf16-text|bf16-vision|status|logs|down}" >&2; exit 2 ;;
 esac

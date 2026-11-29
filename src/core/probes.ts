@@ -1,3 +1,5 @@
+import { openPassage, playthrough } from './navigation'
+import { thresholds } from './visual'
 import { Game, frame, initial, navCells } from './engine'
 import {
   direction8,
@@ -11,6 +13,8 @@ import {
 } from './model'
 
 export interface Physics {
+  grid: Point[]
+  goal: ReturnType<typeof playthrough>
   cells: number
   stuck: Point[]
   pulses: number
@@ -141,7 +145,38 @@ export function probe(game: Game): Physics {
           Array.from({ length: 90 }, (_, i) => frame(i, { z: -0.45, attack: i % 20 === 0 })),
         ),
       )
+    const goal = playthrough(game)
+    if (!goal.connected || !goal.won) {
+      const passage = openPassage(game.scene)
+      const fixedRules = spawnDamage ? { ...game.rules, spawnClearance: 1.12 } : game.rules
+      const reference = passage.edits.length && playthrough(new Game(passage.scene, fixedRules))
+      // A single recorded tape runs against both geometries, including the ticks spent pushing into the original wall.
+      const actions = reference && reference.won ? reference.actions : goal.actions
+      cases.unshift(
+        casePack(
+          game,
+          'goal-unreachable',
+          'GOAL_UNREACHABLE',
+          '出生到 ' +
+            goal.segments.at(-1)?.target +
+            ' 连通=' +
+            goal.connected +
+            '，实跑 ' +
+            goal.tick +
+            '/' +
+            goal.budget +
+            ' tick，won=' +
+            goal.won +
+            '。',
+          start,
+          actions.length ? actions : [frame(0)],
+          'P0',
+        ),
+      )
+    }
     return {
+      goal,
+      grid: cells,
       cells: cells.length,
       stuck,
       pulses,
@@ -213,10 +248,11 @@ export function histogram(
 export function visualSummary(frames: Pixels[]) {
   return {
     clipped: frames.reduce((s, f) => s + f.clipped, 0),
+    minCameraMean: frames.length ? Math.min(...frames.map((f) => f.mean)) : 0,
     mean: frames.reduce((s, f) => s + f.mean, 0) / Math.max(1, frames.length),
   }
 }
-export const darkLimit = 56
+export const darkLimit = thresholds.minMean
 export function visualCases(game: Game, frames: Pixels[]) {
   const v = visualSummary(frames),
     start = initial(game.scene),
@@ -235,13 +271,13 @@ export function visualCases(game: Game, frames: Pixels[]) {
         'P2',
       ),
     )
-  if (v.mean < darkLimit)
+  if (v.mean < darkLimit || v.minCameraMean < thresholds.minCameraMean)
     result.push(
       casePack(
         game,
         'underexposed-stage',
         'LOW_EXPOSURE',
-        `六机位平均亮度 ${v.mean.toFixed(1)}/255，验收下限 ${darkLimit}。`,
+        `六机位平均亮度 ${v.mean.toFixed(1)}/255，最暗机位 ${v.minCameraMean.toFixed(1)}/255，验收下限 ${darkLimit}。`,
         start,
         actions,
         'P2',

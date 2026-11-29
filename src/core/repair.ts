@@ -1,5 +1,7 @@
-import { darkLimit, visualSummary, type Physics, type Pixels } from './probes'
-import { type Rules } from './model'
+import { pixelFindings, type Finding } from './visual'
+import { openPassage, type GeometryEdit } from './navigation'
+import { type Physics, type Pixels } from './probes'
+import { type Rules, type SceneSpec } from './model'
 import { applyEdits } from './rule-ast'
 export interface Edit {
   key: keyof Rules
@@ -11,6 +13,8 @@ export interface Patch {
   rules: Rules
   edits: Edit[]
   source: string
+  geometry?: GeometryEdit[]
+  scene?: SceneSpec
 }
 export function ruleSource(rules: Rules) {
   return (
@@ -24,7 +28,9 @@ export function ruleSource(rules: Rules) {
 export function repair(
   rules: Rules,
   physical: Pick<Physics, 'stuck' | 'pulses' | 'triggered' | 'grip' | 'gripLocalY' | 'spawnDamage'>,
-  frames: Pixels[],
+  diagnosis: Pixels[] | Finding[],
+  attempt = 1,
+  scene?: SceneSpec,
 ): Patch {
   const edits: Edit[] = [],
     draft = { ...rules }
@@ -37,12 +43,37 @@ export function repair(
   if (physical.triggered < physical.pulses) set('parry', 'latch-edge', 'INPUT_EDGE_LOST')
   if (physical.grip > 0.08) set('socketY', -physical.gripLocalY, 'SOCKET_OFFSET')
   if (physical.spawnDamage) set('spawnClearance', 1.12, 'SPAWN_DAMAGE')
-  const visual = visualSummary(frames)
-  if (visual.clipped > 0 && draft.metalness > 0.5 && draft.roughness < 0.4) {
-    set('metalness', 0.08, 'HIGHLIGHT_CLIP')
-    set('roughness', 0.76, 'HIGHLIGHT_CLIP')
-    set('reflectionGain', 0.35, 'HIGHLIGHT_CLIP')
+  const findings =
+    diagnosis.length && 'frameHash' in diagnosis[0]
+      ? pixelFindings(diagnosis as Pixels[])
+      : (diagnosis as Finding[])
+  const highlights = findings.filter((f) => f.code === 'HIGHLIGHT_CLIP')
+  if (highlights.length) {
+    if (
+      highlights.some((f) => f.suggestedFix === 'roughen-canopy') &&
+      (draft.metalness > 0.5 || draft.reflectionGain > 1)
+    ) {
+      if (attempt === 1)
+        set('reflectionGain', Number((draft.reflectionGain * 0.88).toFixed(3)), 'HIGHLIGHT_CLIP')
+      else {
+        set('metalness', 0.08, 'HIGHLIGHT_CLIP')
+        set('roughness', 0.76, 'HIGHLIGHT_CLIP')
+        set('reflectionGain', 0.35, 'HIGHLIGHT_CLIP')
+      }
+    } else set('exposure', Math.max(0.08, draft.exposure * 0.72), 'HIGHLIGHT_CLIP')
+  } else {
+    const dark = findings.filter((f) => f.suggestedFix === 'raise-exposure')
+    if (dark.length) {
+      const darkest = Math.min(...dark.map((f) => f.metric))
+      const gain = attempt === 1 ? 1.35 : Math.max(1.25, (70 / Math.max(1, darkest)) ** 2.2)
+      set('exposure', Math.min(8, Number((Math.max(0.02, draft.exposure) * gain).toFixed(3))), 'LOW_EXPOSURE')
+    }
   }
-  if (visual.mean < darkLimit) set('exposure', 1, 'LOW_EXPOSURE')
-  return { ...applyEdits(ruleSource(rules), edits), edits }
+  const passage =
+    scene && 'goal' in physical && !(physical as Physics).goal.connected ? openPassage(scene) : undefined
+  return {
+    ...applyEdits(ruleSource(rules), edits),
+    edits,
+    ...(passage?.edits.length ? { scene: passage.scene, geometry: passage.edits } : {}),
+  }
 }

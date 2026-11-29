@@ -11,17 +11,32 @@ import { original } from '../src/core/model'
 
 test('OpenAI-compatible HTTP contract sends six unlabelled frames and exposes provider failures', async () => {
   const requests: { path: string | undefined; auth: string | undefined; body: any }[] = []
-  let unavailable = false
+  let unavailable = false,
+    invalid = false,
+    slow = false
   const endpoint = createServer(async (req, res) => {
     let content = ''
     for await (const chunk of req) content += chunk
+    if (slow) await new Promise((r) => setTimeout(r, 30))
     const body = JSON.parse(content)
     requests.push({ path: req.url, auth: req.headers.authorization, body })
     res.writeHead(unavailable ? 503 : 200, { 'Content-Type': 'application/json' })
-    const output =
-      body.model === 'text-contract'
-        ? JSON.stringify({ title: '寒桥', biome: 'frost', pillars: 4, enemy: true, rocks: false })
-        : '机位 2 阴影偏暗。'
+    const output = ['text-contract', 'Qwen/Qwen3-32B'].includes(body.model)
+      ? JSON.stringify({
+          title: '寒桥',
+          biome: 'frost',
+          pillars: invalid ? '4' : 4,
+          enemy: true,
+          rocks: false,
+          keys: 0,
+          movingPlatform: false,
+          rockWaves: 0,
+        })
+      : JSON.stringify({
+          findings: [
+            { cameraId: 1, code: 'LOW_EXPOSURE', metric: 10, severity: 'P2', suggestedFix: 'raise-exposure' },
+          ],
+        })
     res.end(JSON.stringify({ choices: [{ message: { content: output } }] }))
   })
   endpoint.listen(0, '127.0.0.1')
@@ -56,7 +71,29 @@ test('OpenAI-compatible HTTP contract sends six unlabelled frames and exposes pr
     assert.equal(requests[1].body.messages.length, 1)
     const content = requests[1].body.messages[0].content
     assert.equal(content.filter((c: { type: string }) => c.type === 'image_url').length, 6)
-    assert.doesNotMatch(JSON.stringify(content), /HIGHLIGHT_CLIP|healed|buggy|metalness/)
+    assert.doesNotMatch(JSON.stringify(content), /healed|buggy|metalness/)
+    assert.equal(requests[0].body.response_format.type, 'json_schema')
+    assert.equal(requests[1].body.response_format.type, 'json_object')
+    assert.equal(review.findings.length, 6)
+    assert.equal(review.findings[1].metric, 0)
+    invalid = true
+    assert.equal((await createBlueprint('坏蓝图')).error, 'schema_error')
+    invalid = false
+    const oldTimeout = process.env.INFERENCE_TIMEOUT_MS
+    slow = true
+    try {
+      process.env.INFERENCE_TIMEOUT_MS = '5'
+      assert.equal((await createBlueprint('请求超时')).error, 'timeout')
+    } finally {
+      slow = false
+      if (oldTimeout === undefined) delete process.env.INFERENCE_TIMEOUT_MS
+      else process.env.INFERENCE_TIMEOUT_MS = oldTimeout
+    }
+    process.env.AI_PROVIDER = 'dgx'
+    process.env.TEXT_MODEL = 'Qwen/Qwen3-32B'
+    const local = await createBlueprint('双柱冰桥')
+    assert.equal(local.provider, 'dgx')
+    assert.deepEqual(requests.at(-1)!.body.chat_template_kwargs, { enable_thinking: false })
     unavailable = true
     assert.match((await createBlueprint('新场景')).source, /回退.*503/)
     assert.match((await blindReview(frames)).source, /回退/)
@@ -65,6 +102,7 @@ test('OpenAI-compatible HTTP contract sends six unlabelled frames and exposes pr
       if (v === undefined) delete process.env[k]
       else process.env[k] = v
     }
+    endpoint.closeAllConnections()
     await new Promise<void>((resolve) => endpoint.close(() => resolve()))
   }
 })

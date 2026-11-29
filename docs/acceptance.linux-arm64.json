@@ -1,9 +1,470 @@
 {
-  "at": "2026-11-29T11:01:32.217Z",
+  "at": "2026-11-29T14:22:10.938Z",
   "platform": "linux/arm64",
   "network": "internal Docker bridge",
   "inference": "offline",
   "browser": "Chromium 156.0.8078.114 built on Debian GNU/Linux 12 (bookworm)",
+  "health": {
+    "ok": true,
+    "active": 0,
+    "limit": 2,
+    "webgl": {
+      "chromium": "156.0.8078.114",
+      "version": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+      "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 16.0.0) (0x0000C0DE)), SwiftShader driver)",
+      "rgba": [
+        64,
+        128,
+        191,
+        255
+      ]
+    }
+  },
+  "blockedGoal": {
+    "scene": "forge",
+    "seed": 159861637,
+    "gpu": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 16.0.0) (0x0000C0DE)), SwiftShader driver)",
+    "passed": true,
+    "stuck": [
+      0,
+      0
+    ],
+    "taps": [
+      12,
+      12,
+      12
+    ],
+    "gripMeters": [
+      0.031000000000000028,
+      0.031000000000000028
+    ],
+    "spawnDamage": [
+      20,
+      0
+    ],
+    "clipped": [
+      0,
+      0
+    ],
+    "minCameraMean": [
+      26.399305555555557,
+      73.74758572048611
+    ],
+    "goal": [
+      {
+        "connected": false,
+        "won": false,
+        "tick": 73,
+        "keyMask": 0,
+        "gateOpen": true,
+        "platformRidden": false,
+        "waves": [],
+        "segments": [
+          {
+            "target": "goal",
+            "reached": false
+          }
+        ],
+        "end": {
+          "x": -0.2514717393804663,
+          "z": -0.7797774832920434
+        }
+      },
+      {
+        "connected": true,
+        "won": true,
+        "tick": 115,
+        "keyMask": 0,
+        "gateOpen": true,
+        "platformRidden": false,
+        "waves": [],
+        "segments": [
+          {
+            "target": "goal",
+            "reached": true
+          }
+        ],
+        "end": {
+          "x": -0.42801384645226276,
+          "z": -4.374060954440674
+        }
+      }
+    ],
+    "attempts": [
+      {
+        "number": 1,
+        "passed": false,
+        "open": [
+          "LOW_EXPOSURE"
+        ],
+        "visual": {
+          "clipped": 0,
+          "minCameraMean": 42.036214192708336,
+          "mean": 56.137008101851855
+        },
+        "findings": [
+          {
+            "cameraId": 2,
+            "code": "LOW_EXPOSURE",
+            "severity": "P2",
+            "metric": 50.017578125,
+            "suggestedFix": "raise-exposure"
+          },
+          {
+            "cameraId": 3,
+            "code": "LOW_EXPOSURE",
+            "severity": "P2",
+            "metric": 42.036214192708336,
+            "suggestedFix": "raise-exposure"
+          },
+          {
+            "cameraId": 4,
+            "code": "LOW_EXPOSURE",
+            "severity": "P2",
+            "metric": 51.410074869791664,
+            "suggestedFix": "raise-exposure"
+          },
+          {
+            "cameraId": 5,
+            "code": "LOW_EXPOSURE",
+            "severity": "P2",
+            "metric": 50.48847113715278,
+            "suggestedFix": "raise-exposure"
+          }
+        ],
+        "source": "像素直方图",
+        "rules": {
+          "collision": "slide-project",
+          "parry": "latch-edge",
+          "socketY": -0.381,
+          "metalness": 0.08,
+          "roughness": 0.76,
+          "reflectionGain": 0.35,
+          "exposure": 0.189,
+          "spawnClearance": 1.12
+        },
+        "won": true
+      },
+      {
+        "number": 2,
+        "passed": true,
+        "open": [],
+        "visual": {
+          "clipped": 0,
+          "minCameraMean": 73.74758572048611,
+          "mean": 94.92716019241898
+        },
+        "findings": [],
+        "source": "像素直方图",
+        "rules": {
+          "collision": "slide-project",
+          "parry": "latch-edge",
+          "socketY": -0.381,
+          "metalness": 0.08,
+          "roughness": 0.76,
+          "reflectionGain": 0.35,
+          "exposure": 0.58,
+          "spawnClearance": 1.12
+        },
+        "won": true
+      }
+    ],
+    "geometry": [
+      {
+        "index": 0,
+        "from": {
+          "x": 0,
+          "z": -1.6,
+          "w": 8,
+          "d": 0.75,
+          "h": 3,
+          "kind": "rail"
+        },
+        "to": {
+          "x": -2.55,
+          "z": -1.6,
+          "w": 2.9,
+          "d": 0.75,
+          "h": 3,
+          "kind": "rail"
+        }
+      }
+    ],
+    "luminance": [
+      44.99811469184028,
+      94.92716019241898
+    ],
+    "cameras": {
+      "before": [
+        {
+          "camera": 0,
+          "width": 256,
+          "height": 144,
+          "clipped": 0,
+          "mean": 62.39393446180556,
+          "contrast": 48,
+          "tick": 0,
+          "frameHash": "797377a3"
+        },
+        {
+          "camera": 1,
+          "width": 256,
+          "height": 144,
+          "clipped": 0,
+          "mean": 59.040445963541664,
+          "contrast": 48,
+          "tick": 0,
+          "frameHash": "d98f5600"
+        },
+        {
+          "camera": 2,
+          "width": 256,
+          "height": 144,
+          "clipped": 0,
+          "mean": 40.045681423611114,
+          "contrast": 46,
+          "tick": 0,
+          "frameHash": "0765c292"
+        },
+        {
+          "camera": 3,
+          "width": 256,
+          "height": 144,
+          "clipped": 0,
+          "mean": 26.399305555555557,
+          "contrast": 52,
+          "tick": 0,
+          "frameHash": "0c5be8fe"
+        },
+        {
+          "camera": 4,
+          "width": 256,
+          "height": 144,
+          "clipped": 0,
+          "mean": 41.282687717013886,
+          "contrast": 38,
+          "tick": 0,
+          "frameHash": "be52d0be"
+        },
+        {
+          "camera": 5,
+          "width": 256,
+          "height": 144,
+          "clipped": 0,
+          "mean": 40.826633029513886,
+          "contrast": 40,
+          "tick": 12,
+          "frameHash": "32c19f1e"
+        }
+      ],
+      "after": [
+        {
+          "camera": 0,
+          "width": 256,
+          "height": 144,
+          "clipped": 0,
+          "mean": 119.76386176215277,
+          "contrast": 75,
+          "tick": 0,
+          "frameHash": "37b8a0d0"
+        },
+        {
+          "camera": 1,
+          "width": 256,
+          "height": 144,
+          "clipped": 0,
+          "mean": 115.64803059895833,
+          "contrast": 72,
+          "tick": 0,
+          "frameHash": "224a7d08"
+        },
+        {
+          "camera": 2,
+          "width": 256,
+          "height": 144,
+          "clipped": 0,
+          "mean": 85.57014973958333,
+          "contrast": 84,
+          "tick": 0,
+          "frameHash": "b6d341d8"
+        },
+        {
+          "camera": 3,
+          "width": 256,
+          "height": 144,
+          "clipped": 0,
+          "mean": 73.74758572048611,
+          "contrast": 94,
+          "tick": 0,
+          "frameHash": "bb64f984"
+        },
+        {
+          "camera": 4,
+          "width": 256,
+          "height": 144,
+          "clipped": 0,
+          "mean": 88.13091362847223,
+          "contrast": 64,
+          "tick": 0,
+          "frameHash": "a103d7c9"
+        },
+        {
+          "camera": 5,
+          "width": 256,
+          "height": 144,
+          "clipped": 0,
+          "mean": 86.70241970486111,
+          "contrast": 69,
+          "tick": 12,
+          "frameHash": "f4cdf1f2"
+        }
+      ]
+    },
+    "events": [
+      {
+        "seq": 1,
+        "stage": 0,
+        "message": "工程契约、种子与可执行规则已装载",
+        "ms": 0
+      },
+      {
+        "seq": 2,
+        "stage": 1,
+        "message": "675 格 · 出生到终点 阻断 · Bot 73 T / won=false",
+        "ms": 210
+      },
+      {
+        "seq": 3,
+        "stage": 2,
+        "message": "6 个 PNG 帧已在服务端独立复算 · 像素直方图",
+        "ms": 849
+      },
+      {
+        "seq": 4,
+        "stage": 3,
+        "message": "Attempt #1 已热应用，等待六机位与通关实跑",
+        "ms": 1046
+      },
+      {
+        "seq": 5,
+        "stage": 3,
+        "message": "Attempt #1 FAIL · LOW_EXPOSURE · Bot 115 T",
+        "ms": 1386
+      },
+      {
+        "seq": 6,
+        "stage": 3,
+        "message": "Attempt #2 PASS · Bot 115 T",
+        "ms": 1677
+      }
+    ],
+    "creator": "导入重放 · 1.0",
+    "traces": [
+      {
+        "caseId": "unsafe-spawn",
+        "buggy": "6a476fda",
+        "healed": "fdd246f6",
+        "deterministic": true,
+        "reproduced": true,
+        "resolved": true,
+        "measurement": [
+          20,
+          0
+        ],
+        "unit": "HP"
+      },
+      {
+        "caseId": "goal-unreachable",
+        "buggy": "61e685c8",
+        "healed": "5c47a382",
+        "deterministic": true,
+        "reproduced": true,
+        "resolved": true,
+        "measurement": [
+          0,
+          1
+        ],
+        "unit": "won"
+      },
+      {
+        "caseId": "underexposed-stage",
+        "buggy": "225cd75d",
+        "healed": "d2ea8e88",
+        "deterministic": true,
+        "reproduced": true,
+        "resolved": true,
+        "measurement": [
+          26.399305555555557,
+          73.74758572048611
+        ],
+        "unit": "luma"
+      }
+    ],
+    "edits": [
+      {
+        "key": "spawnClearance",
+        "from": 0,
+        "to": 1.12,
+        "reason": "SPAWN_DAMAGE"
+      },
+      {
+        "key": "exposure",
+        "from": 0.14,
+        "to": 0.189,
+        "reason": "LOW_EXPOSURE"
+      },
+      {
+        "key": "exposure",
+        "from": 0.189,
+        "to": 0.58,
+        "reason": "LOW_EXPOSURE"
+      }
+    ],
+    "review": {
+      "source": "像素直方图",
+      "provider": "offline",
+      "fallback": false,
+      "note": "逐机位曝光阈值复算，4 条诊断。",
+      "findings": [
+        {
+          "cameraId": 2,
+          "code": "LOW_EXPOSURE",
+          "severity": "P2",
+          "metric": 40.045681423611114,
+          "suggestedFix": "raise-exposure"
+        },
+        {
+          "cameraId": 3,
+          "code": "LOW_EXPOSURE",
+          "severity": "P2",
+          "metric": 26.399305555555557,
+          "suggestedFix": "raise-exposure"
+        },
+        {
+          "cameraId": 4,
+          "code": "LOW_EXPOSURE",
+          "severity": "P2",
+          "metric": 41.282687717013886,
+          "suggestedFix": "raise-exposure"
+        },
+        {
+          "cameraId": 5,
+          "code": "LOW_EXPOSURE",
+          "severity": "P2",
+          "metric": 40.826633029513886,
+          "suggestedFix": "raise-exposure"
+        }
+      ]
+    }
+  },
+  "live": {
+    "provider": "offline",
+    "verified": false
+  },
+  "images": {
+    "workbench": "sha256:404dd75ee7799626a6e7f300684ea2a46f721ff2227c147562e46e2b0591b6c2",
+    "probes": "sha256:6a40a113152c131fa9bae27b4d57310f81568e7d846550cf39a09753bec4da4c"
+  },
   "runs": [
     {
       "scene": "ridge",
@@ -35,11 +496,134 @@
         103.79966001157406,
         101.72359664351849
       ],
+      "goal": [
+        {
+          "connected": true,
+          "won": true,
+          "tick": 135,
+          "keyMask": 0,
+          "gateOpen": true,
+          "platformRidden": false,
+          "waves": [],
+          "segments": [
+            {
+              "target": "goal",
+              "reached": true
+            }
+          ],
+          "end": {
+            "x": 0,
+            "z": -4.2500000000000036
+          }
+        },
+        {
+          "connected": true,
+          "won": true,
+          "tick": 135,
+          "keyMask": 0,
+          "gateOpen": true,
+          "platformRidden": false,
+          "waves": [],
+          "segments": [
+            {
+              "target": "goal",
+              "reached": true
+            }
+          ],
+          "end": {
+            "x": 0,
+            "z": -4.2500000000000036
+          }
+        }
+      ],
+      "attempts": [
+        {
+          "number": 1,
+          "passed": false,
+          "open": [
+            "HIGHLIGHT_CLIP"
+          ],
+          "visual": {
+            "clipped": 629,
+            "minCameraMean": 90.60769314236111,
+            "mean": 103.50363950376159
+          },
+          "findings": [
+            {
+              "cameraId": 0,
+              "code": "HIGHLIGHT_CLIP",
+              "severity": "P2",
+              "metric": 37,
+              "suggestedFix": "roughen-canopy"
+            },
+            {
+              "cameraId": 1,
+              "code": "HIGHLIGHT_CLIP",
+              "severity": "P2",
+              "metric": 157,
+              "suggestedFix": "roughen-canopy"
+            },
+            {
+              "cameraId": 4,
+              "code": "HIGHLIGHT_CLIP",
+              "severity": "P2",
+              "metric": 221,
+              "suggestedFix": "roughen-canopy"
+            },
+            {
+              "cameraId": 5,
+              "code": "HIGHLIGHT_CLIP",
+              "severity": "P2",
+              "metric": 214,
+              "suggestedFix": "roughen-canopy"
+            }
+          ],
+          "source": "像素直方图",
+          "rules": {
+            "collision": "slide-project",
+            "parry": "latch-edge",
+            "socketY": -0.381,
+            "metalness": 0.9,
+            "roughness": 0.12,
+            "reflectionGain": 4.381,
+            "exposure": 1,
+            "spawnClearance": 0
+          },
+          "won": true
+        },
+        {
+          "number": 2,
+          "passed": true,
+          "open": [],
+          "visual": {
+            "clipped": 0,
+            "minCameraMean": 87.331787109375,
+            "mean": 101.72359664351849
+          },
+          "findings": [],
+          "source": "像素直方图",
+          "rules": {
+            "collision": "slide-project",
+            "parry": "latch-edge",
+            "socketY": -0.381,
+            "metalness": 0.08,
+            "roughness": 0.76,
+            "reflectionGain": 0.35,
+            "exposure": 1,
+            "spawnClearance": 0
+          },
+          "won": true
+        }
+      ],
+      "minCameraMean": [
+        91.15798611111111,
+        87.331787109375
+      ],
       "traces": [
         {
           "caseId": "nav-concave-stall",
-          "buggy": "0c28b20a",
-          "healed": "2a4ede2c",
+          "buggy": "f9315a43",
+          "healed": "6140c7ef",
           "deterministic": true,
           "reproduced": true,
           "resolved": true,
@@ -51,8 +635,8 @@
         },
         {
           "caseId": "canopy-bloom-clip",
-          "buggy": "97f9422d",
-          "healed": "97f9422d",
+          "buggy": "f534224b",
+          "healed": "f534224b",
           "deterministic": true,
           "reproduced": true,
           "resolved": true,
@@ -94,11 +678,80 @@
         126.2453342013889,
         126.3401150173611
       ],
+      "goal": [
+        {
+          "connected": true,
+          "won": true,
+          "tick": 157,
+          "keyMask": 0,
+          "gateOpen": true,
+          "platformRidden": false,
+          "waves": [],
+          "segments": [
+            {
+              "target": "goal",
+              "reached": true
+            }
+          ],
+          "end": {
+            "x": -0.3392582721661788,
+            "z": -4.405252142250438
+          }
+        },
+        {
+          "connected": true,
+          "won": true,
+          "tick": 157,
+          "keyMask": 0,
+          "gateOpen": true,
+          "platformRidden": false,
+          "waves": [],
+          "segments": [
+            {
+              "target": "goal",
+              "reached": true
+            }
+          ],
+          "end": {
+            "x": -0.3392582721661788,
+            "z": -4.405252142250438
+          }
+        }
+      ],
+      "attempts": [
+        {
+          "number": 1,
+          "passed": true,
+          "open": [],
+          "visual": {
+            "clipped": 0,
+            "minCameraMean": 108.83577473958333,
+            "mean": 126.3401150173611
+          },
+          "findings": [],
+          "source": "像素直方图",
+          "rules": {
+            "collision": "slide-project",
+            "parry": "latch-edge",
+            "socketY": -0.381,
+            "metalness": 0.08,
+            "roughness": 0.76,
+            "reflectionGain": 0.35,
+            "exposure": 1,
+            "spawnClearance": 0
+          },
+          "won": true
+        }
+      ],
+      "minCameraMean": [
+        108.83577473958333,
+        108.83577473958333
+      ],
       "traces": [
         {
           "caseId": "parry-interframe-drop",
-          "buggy": "a592ec74",
-          "healed": "a51896a3",
+          "buggy": "0201437d",
+          "healed": "656a0d58",
           "deterministic": true,
           "reproduced": true,
           "resolved": true,
@@ -110,8 +763,8 @@
         },
         {
           "caseId": "right-hand-socket",
-          "buggy": "a592ec74",
-          "healed": "a51896a3",
+          "buggy": "0201437d",
+          "healed": "656a0d58",
           "deterministic": true,
           "reproduced": true,
           "resolved": true,
@@ -151,13 +804,154 @@
       ],
       "luminance": [
         37.646633572048614,
-        98.18684443721064
+        81.7559181495949
+      ],
+      "goal": [
+        {
+          "connected": true,
+          "won": true,
+          "tick": 133,
+          "keyMask": 0,
+          "gateOpen": true,
+          "platformRidden": false,
+          "waves": [
+            0
+          ],
+          "segments": [
+            {
+              "target": "goal",
+              "reached": true
+            }
+          ],
+          "end": {
+            "x": -0.08710282927506918,
+            "z": -4.369670475421016
+          }
+        },
+        {
+          "connected": true,
+          "won": true,
+          "tick": 115,
+          "keyMask": 0,
+          "gateOpen": true,
+          "platformRidden": false,
+          "waves": [
+            0
+          ],
+          "segments": [
+            {
+              "target": "goal",
+              "reached": true
+            }
+          ],
+          "end": {
+            "x": -0.08968990024686604,
+            "z": -4.408201278634249
+          }
+        }
+      ],
+      "attempts": [
+        {
+          "number": 1,
+          "passed": false,
+          "open": [
+            "LOW_EXPOSURE"
+          ],
+          "visual": {
+            "clipped": 0,
+            "minCameraMean": 39.73876953125,
+            "mean": 44.412330910011576
+          },
+          "findings": [
+            {
+              "cameraId": 0,
+              "code": "LOW_EXPOSURE",
+              "severity": "P2",
+              "metric": 55.47637261284722,
+              "suggestedFix": "raise-exposure"
+            },
+            {
+              "cameraId": 1,
+              "code": "LOW_EXPOSURE",
+              "severity": "P2",
+              "metric": 47.06098090277778,
+              "suggestedFix": "raise-exposure"
+            },
+            {
+              "cameraId": 2,
+              "code": "LOW_EXPOSURE",
+              "severity": "P2",
+              "metric": 39.73876953125,
+              "suggestedFix": "raise-exposure"
+            },
+            {
+              "cameraId": 3,
+              "code": "LOW_EXPOSURE",
+              "severity": "P2",
+              "metric": 43.02617730034722,
+              "suggestedFix": "raise-exposure"
+            },
+            {
+              "cameraId": 4,
+              "code": "LOW_EXPOSURE",
+              "severity": "P2",
+              "metric": 39.99115668402778,
+              "suggestedFix": "raise-exposure"
+            },
+            {
+              "cameraId": 5,
+              "code": "LOW_EXPOSURE",
+              "severity": "P2",
+              "metric": 41.18052842881944,
+              "suggestedFix": "raise-exposure"
+            }
+          ],
+          "source": "像素直方图",
+          "rules": {
+            "collision": "slide-project",
+            "parry": "latch-edge",
+            "socketY": -0.381,
+            "metalness": 0.08,
+            "roughness": 0.76,
+            "reflectionGain": 0.35,
+            "exposure": 0.189,
+            "spawnClearance": 1.12
+          },
+          "won": true
+        },
+        {
+          "number": 2,
+          "passed": true,
+          "open": [],
+          "visual": {
+            "clipped": 0,
+            "minCameraMean": 74.59269205729167,
+            "mean": 81.7559181495949
+          },
+          "findings": [],
+          "source": "像素直方图",
+          "rules": {
+            "collision": "slide-project",
+            "parry": "latch-edge",
+            "socketY": -0.381,
+            "metalness": 0.08,
+            "roughness": 0.76,
+            "reflectionGain": 0.35,
+            "exposure": 0.657,
+            "spawnClearance": 1.12
+          },
+          "won": true
+        }
+      ],
+      "minCameraMean": [
+        33.55615234375,
+        74.59269205729167
       ],
       "traces": [
         {
           "caseId": "unsafe-spawn",
-          "buggy": "32eadabb",
-          "healed": "2a63b88f",
+          "buggy": "6ae5834c",
+          "healed": "ca5b9c6e",
           "deterministic": true,
           "reproduced": true,
           "resolved": true,
@@ -169,14 +963,14 @@
         },
         {
           "caseId": "underexposed-stage",
-          "buggy": "86ec8fef",
-          "healed": "7dc089c3",
+          "buggy": "f7225db7",
+          "healed": "51f49235",
           "deterministic": true,
           "reproduced": true,
           "resolved": true,
           "measurement": [
-            37.646633572048614,
-            98.18684443721064
+            33.55615234375,
+            74.59269205729167
           ],
           "unit": "luma"
         }

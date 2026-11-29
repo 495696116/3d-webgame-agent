@@ -1,11 +1,21 @@
+import { PNG } from 'pngjs'
 import { randomUUID } from 'node:crypto'
 import { type IncomingMessage, type ServerResponse } from 'node:http'
-import { PNG } from 'pngjs'
+import { decodeCaptures } from './frames'
+import { receipt } from '../src/core/mechanics'
+import type { Critique, VisualFrame } from '../src/core/visual'
 import { Game } from '../src/core/engine'
-import { generate, original, type SceneSpec, type Replay } from '../src/core/model'
+import {
+  generate,
+  original,
+  type SceneSpec,
+  type Replay,
+  ENGINE_VERSION,
+  type Rules,
+} from '../src/core/model'
 import { replayWitness } from './witness'
 import { parseReplay, validateScene } from '../src/core/contract'
-import { probe, histogram, visualCases, type Capture, type Physics, type Pixels } from '../src/core/probes'
+import { probe, histogram, visualSummary, visualCases, type Physics } from '../src/core/probes'
 import { repair, ruleSource, type Patch } from '../src/core/repair'
 import { revise } from '../src/core/project'
 import { blindReview, createBlueprint, provider } from './providers'
@@ -23,7 +33,20 @@ interface Run {
   events: Event[]
   clients: Set<ServerResponse>
   before?: Physics
-  pixels?: Pixels[]
+  pixels?: Omit<VisualFrame, 'image'>[]
+  rules: Rules
+  next: 'probes' | 'vision' | 'patch' | 'verify' | 'done'
+  review?: Critique
+  attempts: {
+    number: number
+    passed: boolean
+    open: string[]
+    visual: ReturnType<typeof visualSummary>
+    findings: Critique['findings']
+    source: string
+    rules: Rules
+    won: boolean
+  }[]
   patch?: Patch
   cases?: Replay[]
   imported?: Replay
@@ -54,30 +77,12 @@ async function read(req: IncomingMessage) {
   }
   return JSON.parse(Buffer.concat(chunks).toString() || '{}')
 }
-function decodeCaptures(raw: Capture[], repeatHashes: string[]) {
-  if (!Array.isArray(raw) || raw.length !== 6) throw Error('盲审需要六个机位')
-  return raw.map((frame, i) => {
-    if (
-      frame.camera !== i ||
-      !Number.isSafeInteger(frame.tick) ||
-      typeof frame.image !== 'string' ||
-      !frame.image.startsWith('data:image/png;base64,')
-    )
-      throw Error('机位顺序或 PNG 格式错误')
-    const bytes = Buffer.from(frame.image.slice(22), 'base64')
-    if (bytes.length < 24 || bytes.readUInt32BE(16) !== 256 || bytes.readUInt32BE(20) !== 144)
-      throw Error('机位采样尺寸必须是 256 × 144')
-    const png = PNG.sync.read(bytes),
-      metrics = histogram(png.data, png.width, png.height, i, frame.tick)
-    if (metrics.frameHash !== frame.frameHash || metrics.frameHash !== repeatHashes?.[i])
-      throw Error('机位 ' + (i + 1) + ' 重绘像素或 PNG 复算不一致')
-    return { ...metrics, image: frame.image }
-  })
-}
 function validatePhysics(reported: Physics, computed: Physics) {
   if (
     !reported ||
     reported.cells !== computed.cells ||
+    JSON.stringify(reported.goal) !== JSON.stringify(computed.goal) ||
+    JSON.stringify(reported.grid) !== JSON.stringify(computed.grid) ||
     JSON.stringify(reported.stuck) !== JSON.stringify(computed.stuck) ||
     reported.triggered !== computed.triggered ||
     reported.pulses !== computed.pulses ||
@@ -87,7 +92,7 @@ function validatePhysics(reported: Physics, computed: Physics) {
   )
     throw Error('浏览器和服务端物理探针结果不一致')
 }
-const strip = (frames: Capture[]) => frames.map(({ image: _image, ...frame }) => frame)
+const strip = (frames: VisualFrame[]) => frames.map(({ image: _image, ...frame }) => frame)
 function evict() {
   for (const [id, run] of runs)
     if (Date.now() - run.started > 15 * 60_000) {
@@ -110,7 +115,40 @@ export async function api(req: IncomingMessage, res: ServerResponse, path: strin
       return
     }
     if (path === '/api/health' && req.method === 'GET') {
-      send(res, 200, { ok: true, service: '3d-webgame-agent', contract: '1.0' })
+      send(res, 200, {
+        ok: true,
+        service: '3d-webgame-agent',
+        contract: '1.1',
+        engineVersion: ENGINE_VERSION,
+      })
+      return
+    }
+    if (path === '/api/verify-live' && req.method === 'POST') {
+      if (provider().name !== 'dgx') {
+        send(res, 409, { provider: provider().name, verified: false })
+        return
+      }
+      const png = new PNG({ width: 256, height: 144 })
+      png.data.fill(255)
+      const frame = {
+        ...histogram(png.data, 256, 144, 0, 0),
+        image: 'data:image/png;base64,' + PNG.sync.write(png).toString('base64'),
+      }
+      const text = await createBlueprint('无守卫、无落石的两柱沙漠关卡')
+      const vision = await blindReview([frame])
+      const verified =
+        text.provider === 'dgx' && !text.fallback && vision.provider === 'dgx' && !vision.fallback
+      send(res, verified ? 200 : 503, {
+        provider: provider().name,
+        verified,
+        text: { provider: text.provider, fallback: text.fallback, source: text.source },
+        vision: {
+          provider: vision.provider,
+          fallback: vision.fallback,
+          source: vision.source,
+          note: vision.note,
+        },
+      })
       return
     }
     if (path === '/api/generate' && req.method === 'POST') {
@@ -118,9 +156,14 @@ export async function api(req: IncomingMessage, res: ServerResponse, path: strin
       if (typeof prompt !== 'string' || !prompt.trim() || prompt.length > 800)
         throw Error('请输入 1–800 字的关卡构想')
       if (base) validateScene(base)
-      const { blueprint, source } = await createBlueprint(prompt.trim())
+      const { blueprint, ...inference } = await createBlueprint(prompt.trim())
       const scene = base ? revise(base, prompt.trim(), blueprint) : generate(prompt.trim(), blueprint)
-      send(res, 200, { scene, source, rulesSource: ruleSource(original(scene)) })
+      send(res, 200, {
+        scene,
+        ...inference,
+        receipt: receipt(scene, prompt),
+        rulesSource: ruleSource(original(scene)),
+      })
       return
     }
     if (path === '/api/runs' && req.method === 'POST') {
@@ -140,6 +183,9 @@ export async function api(req: IncomingMessage, res: ServerResponse, path: strin
         events: [],
         clients: new Set(),
         imported,
+        rules: imported?.rules ?? original(scene),
+        next: 'probes',
+        attempts: [],
       }
       runs.set(run.id, run)
       announce(run, 0, '工程契约、种子与可执行规则已装载')
@@ -164,6 +210,10 @@ export async function api(req: IncomingMessage, res: ServerResponse, path: strin
       for (const e of run.events)
         if (e.seq > Number(req.headers['last-event-id'] || 0))
           res.write(`id: ${e.seq}\ndata: ${JSON.stringify(e)}\n\n`)
+      if (run.next === 'done') {
+        res.end('event: complete\ndata: {}\n\n')
+        return
+      }
       run.clients.add(res)
       const heartbeat = setInterval(() => res.write(': alive\n\n'), 12000)
       res.on('close', () => {
@@ -182,46 +232,79 @@ export async function api(req: IncomingMessage, res: ServerResponse, path: strin
     }
     run.processing = true
     try {
-      const body = await read(req),
-        stage = run.events.length
-      if ((['', 'probes', 'vision', 'patch', 'verify'] as string[])[stage] !== action) {
+      const body = await read(req)
+      if (run.next !== action) {
         send(res, 409, { error: '运行阶段顺序不符' })
         return
       }
-      const game = new Game(run.scene, original(run.scene))
+      const game = new Game(run.scene, run.rules)
+      const candidateScene = run.patch?.scene ?? run.scene
+      const witness =
+        run.imported?.visualWitness ??
+        (run.imported && ['HIGHLIGHT_CLIP', 'LOW_EXPOSURE'].includes(run.imported.detectedDefect.code)
+          ? run.imported
+          : undefined)
+      const ticks = Array.from(
+        { length: 6 },
+        (_, i) =>
+          (witness?.initialState.tick ?? 0) + (i === 5 ? Math.min(12, witness?.actions.length ?? 96) : 0),
+      )
+      function capture() {
+        if (!Array.isArray(body.repeatHashes)) throw Error('缺少重复抓帧校验')
+        return decodeCaptures(body.frames, ticks, body.repeatHashes)
+      }
       if (action === 'probes') {
         const before = probe(game)
         validatePhysics(body.physics, before)
         run.before = before
-        announce(run, 1, `${before.cells} 个网格中心 · ${before.pulses} 个脉冲 · RightHand`)
+        run.next = 'vision'
+        announce(
+          run,
+          1,
+          before.cells +
+            ' 格 · 出生到终点 ' +
+            (before.goal.connected ? '连通' : '阻断') +
+            ' · Bot ' +
+            before.goal.tick +
+            ' T / won=' +
+            before.goal.won,
+        )
         send(res, 200, { events: run.events })
         return
       }
       if (action === 'vision') {
-        const frames = decodeCaptures(body.frames, body.repeatHashes)
+        const frames = capture()
         run.pixels = strip(frames)
-        const review = await blindReview(frames)
+        const review = (run.review = await blindReview(frames))
+        run.next = 'patch'
         run.cases = [...run.before!.cases, ...visualCases(game, frames)]
         if (run.imported)
           run.cases = [run.imported, ...run.cases.filter((p) => p.caseId !== run.imported!.caseId)]
         announce(run, 2, `6 个 PNG 帧已在服务端独立复算 · ${review.source}`)
-        send(res, 200, { review, events: run.events, defects: run.cases.map((c) => c.detectedDefect) })
+        send(res, 200, {
+          review,
+          pixels: run.pixels,
+          events: run.events,
+          defects: run.cases.map((c) => c.detectedDefect),
+        })
         return
       }
       if (action === 'patch') {
-        run.patch = repair(game.rules, run.before!, run.pixels!)
-        announce(run, 3, `已生成 ${run.patch.edits.length} 项规则修改，等待同序列复测`)
+        run.patch = repair(game.rules, run.before!, run.review!.findings, 1, run.scene)
+        run.next = 'verify'
+        announce(run, 3, 'Attempt #1 已热应用，等待六机位与通关实跑')
         send(res, 200, { patch: run.patch, events: run.events })
         return
       }
       game.rules = run.patch!.rules
-      const frames = decodeCaptures(body.frames, body.repeatHashes),
+      game.scene = candidateScene
+      const frames = capture(),
         after = probe(game)
       validatePhysics(body.physics, after)
       const open = [...after.cases, ...visualCases(game, frames)].map((c) => c.detectedDefect)
       const traces = run.cases!.map((c) => {
         const before = replayWitness(c, c.rules, run.pixels!),
-          after = replayWitness(c, game.rules, frames)
+          after = replayWitness(c, game.rules, frames, candidateScene)
         return {
           caseId: c.caseId,
           buggy: before.hash,
@@ -233,9 +316,58 @@ export async function api(req: IncomingMessage, res: ServerResponse, path: strin
           unit: after.unit,
         }
       })
-      const passed = open.length === 0 && traces.every((t) => t.deterministic && t.reproduced && t.resolved)
-      announce(run, 3, passed ? '同种子逐帧回归通过' : '回归发现未修复缺陷')
-      send(res, 200, { passed, traces, open, events: run.events, pixels: strip(frames) })
+      const passed =
+        after.goal.connected &&
+        after.goal.won &&
+        open.length === 0 &&
+        traces.every((t) => t.deterministic && t.reproduced && t.resolved)
+      const diagnosis = await blindReview(frames)
+      const attempt = run.attempts.length + 1
+      run.attempts.push({
+        number: attempt,
+        passed,
+        open: open.map((d) => d.code),
+        visual: visualSummary(frames),
+        findings: diagnosis.findings,
+        source: diagnosis.source,
+        rules: { ...game.rules },
+        won: after.goal.won,
+      })
+      announce(
+        run,
+        3,
+        'Attempt #' +
+          attempt +
+          ' ' +
+          (passed ? 'PASS' : 'FAIL · ' + (open.map((d) => d.code).join(' / ') || '重放断言')) +
+          ' · Bot ' +
+          after.goal.tick +
+          ' T',
+      )
+      if (!passed && open.length && attempt < 4) {
+        const next = repair(game.rules, after, diagnosis.findings, attempt + 1, candidateScene)
+        if (next.edits.length || next.geometry?.length) {
+          const previous = run.patch!
+          run.patch = {
+            ...next,
+            edits: [...previous.edits, ...next.edits],
+            scene: next.scene ?? previous.scene,
+            geometry: [...(previous.geometry || []), ...(next.geometry || [])],
+          }
+          send(res, 200, { retry: true, patch: run.patch, attempts: run.attempts, events: run.events })
+          return
+        }
+      }
+      run.next = 'done'
+      for (const subscriber of run.clients) subscriber.end('event: complete\ndata: {}\n\n')
+      send(res, 200, {
+        passed,
+        traces,
+        open,
+        attempts: run.attempts,
+        events: run.events,
+        pixels: strip(frames),
+      })
       return
     } finally {
       run.processing = false
