@@ -6,6 +6,8 @@ const notices = await Promise.all(
 )
 const license = await readFile('LICENSE', 'utf8')
 await writeFile('dist/web/THIRD_PARTY_NOTICES.txt', notices.join('\n\n'))
+await mkdir('dist/web/schemas', { recursive: true })
+await copyFile('schemas/replay-1.1.schema.json', 'dist/web/schemas/replay-1.1.schema.json')
 const deployDir = 'deploy/dgx-spark'
 await mkdir('dist/web/' + deployDir, { recursive: true })
 await Promise.all(
@@ -14,6 +16,7 @@ await Promise.all(
     'docker-compose.dgx-spark.yml',
     'launch-sglang-gb10.sh',
     'verify-live.py',
+    'visual-challenge.json',
     '.env.dgx-spark.example',
   ].map((name) => copyFile(deployDir + '/' + name, 'dist/web/' + deployDir + '/' + name)),
 )

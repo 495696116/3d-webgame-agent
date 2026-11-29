@@ -55,8 +55,8 @@ set -o pipefail
 ```
 
 1. 文本端口 `30000` 必须用已配置的 Qwen3 服务返回本轮随机口令。请求启用 JSON 并通过 `chat_template_kwargs.enable_thinking=false` 关闭思考。
-2. 视觉端口 `30001` 接收现场生成的随机纯色 PNG。请求只传图像，模型要读出颜色。两个端点均需返回匹配的模型名、完整的停止原因及可解析 JSON。
-3. 工作台再通过 `POST /api/verify-live` 请求文本蓝图与单图盲审，应用层的两个结果都必须满足 `provider=dgx`、`fallback=false`。只有三项全过，最后一行才会打印 `LIVE_MODELS_VERIFIED`。此记录可配合 `nvidia-smi` 和服务日志记录实际常驻权重及内存高水位。
+2. 视觉端口 `30001` 每次以随机顺序接收六张不同的 WebGL 机位 PNG，原始截图来自山道重放。挑战包含四个正常对照、一个大面积过曝视角和一个明显欠曝视角，诊断标签只在本地保存。模型需逐一匹配异常机位编号和缺陷代码。两个端点都须返回配置的模型名以及 `finish_reason=stop`。
+3. 工作台经 `POST /api/verify-live` 调用生产文本蓝图和六机位盲审适配器，独立打乱顺序、解码 PNG，并将模型原始诊断和实测异常配对。文本与视觉路由均须返回指定模型、`provider=dgx`、`fallback=false`。空诊断、仅处理单图、错报机位和模型名失配均会验收失败。整套挑战通过才打印 `LIVE_MODELS_VERIFIED`。可同时存档 `nvidia-smi` 和服务日志，记录实际权重及内存高水位。
 
 `offline` 会先停掉此 Compose 项目的 `text`、`vision`，随后以确定性模式启动工作台及浏览器池。此模式可验收真实物理、PNG 像素和 AST 自愈。探针的 `GET /health` 每次创建无头浏览器 WebGL 2 上下文，在帧缓冲清屏并读回一个像素，返回 Chromium 版本、渲染器及 RGBA。浏览器或上下文不可用返回 HTTP 503。
 

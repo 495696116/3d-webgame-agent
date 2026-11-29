@@ -1059,17 +1059,22 @@ dialog::backdrop {
 }
 #toast {
   position: fixed;
-  bottom: 18px;
+  top: 9px;
   left: 50%;
   transform: translateX(-50%);
   background: #26352e;
   border: 1px solid #567966;
   padding: 9px 15px;
   color: #d8f2e3;
-  border-radius: 5px;
+  border-radius: 18px;
   font-size: 12px;
   z-index: 30;
-  max-width: 85vw;
+  max-width: min(36vw, 480px);
+  max-height: 34px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
 }
 @media (min-width: 1600px) {
   .mast {
@@ -1447,13 +1452,11 @@ dialog.drawer::backdrop {
 .attempt.bad {
   color: #ecac80;
 }
-#toast {
-  top: 54px;
-  right: 16px;
-  bottom: auto;
-  left: auto;
-  transform: none;
-  pointer-events: none;
+@media (max-width: 800px) {
+  #toast {
+    top: 48px;
+    max-width: 90vw;
+  }
 }
 @media (min-width: 1000px) and (min-height: 620px) {
   #app {

@@ -83,7 +83,12 @@ export function route(scene: SceneSpec) {
   }
   return { connected: true, path, segments, target: scene.goal }
 }
-export function playthrough(game: Game) {
+export const physicsTolerance = 1e-4
+export const quantizeAxis = (value: number) => Math.round(value * 10000) / 10000
+export const near = (a: number, b: number) =>
+  Number.isFinite(a) && Number.isFinite(b) && Math.abs(a - b) <= physicsTolerance
+
+export function playthrough(game: Game, recorded?: Replay['actions'], quantize = true) {
   const plan = route(game.scene),
     actions: Replay['actions'] = [],
     walked: Point[] = []
@@ -91,24 +96,31 @@ export function playthrough(game: Game) {
   let next = 1,
     platformRidden = false
   const waves = new Set<number>()
-  for (let i = 0; i < playBudget && game.state.hp > 0 && !game.state.won; i++) {
+  for (let i = 0; i < (recorded?.length ?? playBudget) && game.state.hp > 0 && !game.state.won; i++) {
     const s = game.state
     while (next < plan.path.length && distance(s, plan.path[next]) < 0.07) next++
     const p = plan.path[next] || plan.target,
       d = distance(s, p)
-    const input: Input = {
-      x: (p.x - s.x) / Math.max(d, 0.06),
-      z: (p.z - s.z) / Math.max(d, 0.06),
-      attack: true,
+    let action = recorded?.[i]
+    if (!action) {
+      const scale = Math.max(d, 0.06)
+      const x = (p.x - s.x) / scale,
+        z = (p.z - s.z) / scale
+      const input: Input = {
+        x: quantize ? quantizeAxis(x) : x,
+        z: quantize ? quantizeAxis(z) : z,
+        attack: true,
+      }
+      if (game.scene.mechanisms?.jumpRequired && !s.jumped && distance(s, game.scene.goal) < 1.1)
+        input.jump = true
+      action = frame(i, input)
     }
-    if (game.scene.mechanisms?.jumpRequired && !s.jumped && distance(s, game.scene.goal) < 1.1)
-      input.jump = true
-    actions.push(frame(i, input))
-    const state = game.step(DT, input)
+    actions.push(action)
+    const state = game.step(action.dt, action.input)
     if (state.onPlatform) platformRidden = true
     if (game.scene.rocks) waves.add(state.rockWave)
     if (i % 8 === 0 || state.won) walked.push(xy(state))
-    if (!plan.connected && next >= plan.path.length && i > 60 && distance(s, state) < 1e-6) break
+    if (!recorded && !plan.connected && next >= plan.path.length && i > 60 && distance(s, state) < 1e-6) break
   }
   const s = game.getState()
   return {

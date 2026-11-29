@@ -145,17 +145,28 @@ async function completion(vision: boolean, messages: unknown[], schema: ReturnTy
   const body = await result.json(),
     choice = body.choices?.[0]
   if (
+    (backend.name === 'dgx' && (body.model !== model || choice?.finish_reason !== 'stop')) ||
     body.provider === 'offline' ||
-    body.fallback === true ||
+    (body.fallback !== undefined && body.fallback !== false) ||
     choice?.finish_reason === 'length' ||
     typeof choice?.message?.content !== 'string'
   )
     throw Error('schema_error')
-  return JSON.parse(choice.message.content.trim())
+  return {
+    content: JSON.parse(choice.message.content.trim()),
+    model: typeof body.model === 'string' ? body.model : undefined,
+  }
 }
 export async function createBlueprint(
   prompt: string,
-): Promise<{ blueprint: Blueprint; provider: string; source: string; fallback: boolean; error?: string }> {
+): Promise<{
+  blueprint: Blueprint
+  provider: string
+  source: string
+  fallback: boolean
+  model?: string
+  error?: string
+}> {
   const p = provider()
   const local = {
     blueprint: {} as Blueprint,
@@ -167,7 +178,7 @@ export async function createBlueprint(
   if (!p.active) return local
   try {
     const schema = objectSchema(blueprintFields)
-    const obj = await completion(
+    const { content: obj, model } = await completion(
       false,
       [
         {
@@ -184,6 +195,7 @@ export async function createBlueprint(
     if (!validFields(obj, blueprintFields) || !!obj.rockWaves !== obj.rocks) throw Error('schema_error')
     return {
       blueprint: obj as Blueprint,
+      model,
       source: p.label + ' · ' + p.textModel,
       provider: p.name,
       fallback: false,
@@ -218,7 +230,7 @@ export async function blindReview(frames: Capture[]): Promise<Critique> {
       },
     ]
     for (const f of frames) content.push({ type: 'image_url', image_url: { url: f.image } })
-    const out = await completion(true, [{ role: 'user', content }], schema)
+    const { content: out, model } = await completion(true, [{ role: 'user', content }], schema)
     if (
       !out ||
       Object.keys(out).length !== 1 ||
@@ -241,6 +253,8 @@ export async function blindReview(frames: Capture[]): Promise<Critique> {
     })
     return {
       source: p.visionModel,
+      model,
+      modelFindings: out.findings,
       provider: p.name,
       fallback: false,
       findings,

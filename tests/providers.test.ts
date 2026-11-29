@@ -37,7 +37,12 @@ test('OpenAI-compatible HTTP contract sends six unlabelled frames and exposes pr
             { cameraId: 1, code: 'LOW_EXPOSURE', metric: 10, severity: 'P2', suggestedFix: 'raise-exposure' },
           ],
         })
-    res.end(JSON.stringify({ choices: [{ message: { content: output } }] }))
+    res.end(
+      JSON.stringify({
+        model: body.model,
+        choices: [{ finish_reason: 'stop', message: { content: output } }],
+      }),
+    )
   })
   endpoint.listen(0, '127.0.0.1')
   await once(endpoint, 'listening')

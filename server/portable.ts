@@ -1,5 +1,5 @@
 import { replayStates, initial, Game } from '../src/core/engine'
-import { playthrough } from '../src/core/navigation'
+import { playthrough, near } from '../src/core/navigation'
 import type { Replay } from '../src/core/model'
 import { visualSummary } from '../src/core/probes'
 import { thresholds } from '../src/core/visual'
@@ -21,11 +21,21 @@ export function verifyPortable(pack: Replay) {
   const replayProof = (side: 'before' | 'after') => {
     const scene = side === 'before' ? pack.scene : fixed,
       rules = side === 'before' ? pack.rules : pack.afterRules!
-    const proof = playthrough(new Game(scene, rules))
-    const actions = pack.playthrough?.[side] ?? proof.actions
-    const states = replayStates({ ...pack, initialState: initial(scene), actions }, rules, scene)
-    const end = states.at(-1)!
-    if (end.won !== proof.won || end.tick !== proof.tick || end.x !== proof.end.x || end.z !== proof.end.z)
+    const game = new Game(scene, rules),
+      recorded = pack.playthrough?.[side]
+    const reference = playthrough(game, undefined, pack.engineVersion !== '2.0.0')
+    const proof = recorded ? playthrough(game, recorded) : reference
+    const actions = recorded ?? reference.actions
+    const end = replayStates({ ...pack, initialState: initial(scene), actions }, rules, scene).at(-1)!
+    if (
+      actions.length > proof.budget ||
+      proof.actions.length !== actions.length ||
+      end.won !== reference.won ||
+      end.won !== proof.won ||
+      end.tick !== proof.tick ||
+      !near(end.x, proof.end.x) ||
+      !near(end.z, proof.end.z)
+    )
       throw Error('通关轨迹与实跑不一致 · ' + side)
     const sampled = replayStates({ ...pack, initialState: w.initialState, actions: w.actions }, rules, scene)
     if (ticks.some((t) => !sampled.some((s) => s.tick === t))) throw Error('缺少采样锚点快照')

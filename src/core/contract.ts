@@ -2,7 +2,7 @@ import { thresholds } from './visual'
 import { ruleSource } from './repair'
 import { parseRules } from './rule-ast'
 import { initial } from './engine'
-import { original, type Replay, type SceneSpec, type State, type Rules } from './model'
+import { original, replayEngineVersions, type Replay, type SceneSpec, type State, type Rules } from './model'
 
 export function validateScene(s: SceneSpec) {
   const point = (p: { x: number; z: number }) =>
@@ -124,8 +124,8 @@ export function parseReplay(text: string, fallback: SceneSpec): Replay {
   }
   if (p.schemaVersion === '1.1' && (!p.engineVersion || !p.beforeRules || !p.afterRules || !p.visualWitness))
     throw Error('1.1 重放缺少版本、双态规则或采样凭证')
-  if (p.schemaVersion === '1.1' && (!p.scene || !/^2\.\d+\.\d+$/.test(p.engineVersion!)))
-    throw Error('1.1 重放需要内嵌场景和兼容的 2.x 引擎')
+  if (p.schemaVersion === '1.1' && (!p.scene || !replayEngineVersions.some((v) => v === p.engineVersion)))
+    throw Error('1.1 重放需要内嵌场景；支持的引擎版本为 ' + replayEngineVersions.join('、'))
   const rules = parse(p.beforeRules ?? p.rules)
   if (p.afterRules) p.afterRules = parse(p.afterRules)
   if (p.afterScene) {

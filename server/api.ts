@@ -1,4 +1,5 @@
-import { PNG } from 'pngjs'
+import { validatePhysics } from './physics'
+import { verifyLive } from './live'
 import { randomUUID } from 'node:crypto'
 import { type IncomingMessage, type ServerResponse } from 'node:http'
 import { decodeCaptures } from './frames'
@@ -13,9 +14,9 @@ import {
   ENGINE_VERSION,
   type Rules,
 } from '../src/core/model'
-import { replayWitness } from './witness'
+import { betterCandidate, materialFallback, measureCandidate, type Candidate } from './regression'
 import { parseReplay, validateScene } from '../src/core/contract'
-import { probe, histogram, visualSummary, visualCases, type Physics } from '../src/core/probes'
+import { probe, visualSummary, visualCases, type Physics } from '../src/core/probes'
 import { repair, ruleSource, type Patch } from '../src/core/repair'
 import { revise } from '../src/core/project'
 import { blindReview, createBlueprint, provider } from './providers'
@@ -47,7 +48,10 @@ interface Run {
     rules: Rules
     won: boolean
   }[]
+  tried: Set<string>
   patch?: Patch
+  best?: Candidate
+  parent?: Candidate
   cases?: Replay[]
   imported?: Replay
   processing?: boolean
@@ -76,21 +80,6 @@ async function read(req: IncomingMessage) {
     chunks.push(b)
   }
   return JSON.parse(Buffer.concat(chunks).toString() || '{}')
-}
-function validatePhysics(reported: Physics, computed: Physics) {
-  if (
-    !reported ||
-    reported.cells !== computed.cells ||
-    JSON.stringify(reported.goal) !== JSON.stringify(computed.goal) ||
-    JSON.stringify(reported.grid) !== JSON.stringify(computed.grid) ||
-    JSON.stringify(reported.stuck) !== JSON.stringify(computed.stuck) ||
-    reported.triggered !== computed.triggered ||
-    reported.pulses !== computed.pulses ||
-    Math.abs(reported.grip - computed.grip) > 1e-7 ||
-    !Number.isFinite(reported.grip) ||
-    reported.spawnDamage !== computed.spawnDamage
-  )
-    throw Error('浏览器和服务端物理探针结果不一致')
 }
 const strip = (frames: VisualFrame[]) => frames.map(({ image: _image, ...frame }) => frame)
 function evict() {
@@ -128,27 +117,8 @@ export async function api(req: IncomingMessage, res: ServerResponse, path: strin
         send(res, 409, { provider: provider().name, verified: false })
         return
       }
-      const png = new PNG({ width: 256, height: 144 })
-      png.data.fill(255)
-      const frame = {
-        ...histogram(png.data, 256, 144, 0, 0),
-        image: 'data:image/png;base64,' + PNG.sync.write(png).toString('base64'),
-      }
-      const text = await createBlueprint('无守卫、无落石的两柱沙漠关卡')
-      const vision = await blindReview([frame])
-      const verified =
-        text.provider === 'dgx' && !text.fallback && vision.provider === 'dgx' && !vision.fallback
-      send(res, verified ? 200 : 503, {
-        provider: provider().name,
-        verified,
-        text: { provider: text.provider, fallback: text.fallback, source: text.source },
-        vision: {
-          provider: vision.provider,
-          fallback: vision.fallback,
-          source: vision.source,
-          note: vision.note,
-        },
-      })
+      const result = await verifyLive()
+      send(res, result.verified ? 200 : 503, result)
       return
     }
     if (path === '/api/generate' && req.method === 'POST') {
@@ -186,6 +156,7 @@ export async function api(req: IncomingMessage, res: ServerResponse, path: strin
         rules: imported?.rules ?? original(scene),
         next: 'probes',
         attempts: [],
+        tried: new Set(),
       }
       runs.set(run.id, run)
       announce(run, 0, '工程契约、种子与可执行规则已装载')
@@ -255,7 +226,7 @@ export async function api(req: IncomingMessage, res: ServerResponse, path: strin
       }
       if (action === 'probes') {
         const before = probe(game)
-        validatePhysics(body.physics, before)
+        validatePhysics(body.physics, before, game)
         run.before = before
         run.next = 'vision'
         announce(
@@ -290,6 +261,16 @@ export async function api(req: IncomingMessage, res: ServerResponse, path: strin
         return
       }
       if (action === 'patch') {
+        const baseline: Candidate = {
+          number: 0,
+          patch: { rules: game.rules, source: ruleSource(game.rules), edits: [] },
+          physics: run.before!,
+          review: run.review!,
+          visual: visualSummary(run.pixels!),
+          result: measureCandidate(run.cases!, run.pixels!, game, run.before!, run.pixels!),
+        }
+        run.parent = run.best = baseline
+        run.tried.add(JSON.stringify([game.rules, game.scene.blocks]))
         run.patch = repair(game.rules, run.before!, run.review!.findings, 1, run.scene)
         run.next = 'verify'
         announce(run, 3, 'Attempt #1 已热应用，等待六机位与通关实跑')
@@ -300,39 +281,32 @@ export async function api(req: IncomingMessage, res: ServerResponse, path: strin
       game.scene = candidateScene
       const frames = capture(),
         after = probe(game)
-      validatePhysics(body.physics, after)
-      const open = [...after.cases, ...visualCases(game, frames)].map((c) => c.detectedDefect)
-      const traces = run.cases!.map((c) => {
-        const before = replayWitness(c, c.rules, run.pixels!),
-          after = replayWitness(c, game.rules, frames, candidateScene)
-        return {
-          caseId: c.caseId,
-          buggy: before.hash,
-          healed: after.hash,
-          deterministic: before.deterministic && after.deterministic,
-          reproduced: before.failed,
-          resolved: !after.failed,
-          measurement: [before.measurement, after.measurement],
-          unit: after.unit,
-        }
-      })
-      const passed =
-        after.goal.connected &&
-        after.goal.won &&
-        open.length === 0 &&
-        traces.every((t) => t.deterministic && t.reproduced && t.resolved)
+      validatePhysics(body.physics, after, game)
+      const result = measureCandidate(run.cases!, run.pixels!, game, after, strip(frames))
+      const { open, passed } = result
       const diagnosis = await blindReview(frames)
       const attempt = run.attempts.length + 1
+      const current: Candidate = {
+        number: attempt,
+        patch: run.patch!,
+        physics: after,
+        review: diagnosis,
+        visual: visualSummary(frames),
+        result,
+      }
+      if (betterCandidate(current, run.best!)) run.best = current
+      const best = run.best!
       run.attempts.push({
         number: attempt,
         passed,
         open: open.map((d) => d.code),
-        visual: visualSummary(frames),
+        visual: current.visual,
         findings: diagnosis.findings,
         source: diagnosis.source,
         rules: { ...game.rules },
         won: after.goal.won,
       })
+      run.tried.add(JSON.stringify([game.rules, candidateScene.blocks]))
       announce(
         run,
         3,
@@ -344,29 +318,51 @@ export async function api(req: IncomingMessage, res: ServerResponse, path: strin
           after.goal.tick +
           ' T',
       )
-      if (!passed && open.length && attempt < 4) {
-        const next = repair(game.rules, after, diagnosis.findings, attempt + 1, candidateScene)
-        if (next.edits.length || next.geometry?.length) {
-          const previous = run.patch!
-          run.patch = {
-            ...next,
-            edits: [...previous.edits, ...next.edits],
-            scene: next.scene ?? previous.scene,
-            geometry: [...(previous.geometry || []), ...(next.geometry || [])],
-          }
-          send(res, 200, { retry: true, patch: run.patch, attempts: run.attempts, events: run.events })
+      if (!passed && open.length && attempt < 3) {
+        const base = best.patch,
+          fallback = materialFallback(run.parent!, current)
+        const next = repair(
+          base.rules,
+          best.physics,
+          best.review.findings,
+          attempt + 1,
+          base.scene ?? run.scene,
+          fallback,
+        )
+        const patch = {
+          ...next,
+          edits: [...base.edits, ...next.edits],
+          scene: next.scene ?? base.scene,
+          geometry: [...(base.geometry ?? []), ...(next.geometry ?? [])],
+        }
+        const revisits = run.tried.has(JSON.stringify([patch.rules, patch.scene?.blocks ?? run.scene.blocks]))
+        if ((next.edits.length || next.geometry?.length) && !revisits) {
+          if (fallback)
+            announce(
+              run,
+              3,
+              '切换树冠材质修复 · 高光 ' +
+                run.parent!.visual.clipped +
+                ' → ' +
+                current.visual.clipped +
+                ' px · 最暗机位 ' +
+                current.visual.minCameraMean.toFixed(1),
+            )
+          run.parent = best
+          run.patch = patch
+          send(res, 200, { retry: true, patch, attempts: run.attempts, events: run.events })
           return
         }
       }
+      if (best.number !== attempt) announce(run, 3, '保留已验证的最优版本 #' + best.number + ' · 已回退')
       run.next = 'done'
       for (const subscriber of run.clients) subscriber.end('event: complete\ndata: {}\n\n')
       send(res, 200, {
-        passed,
-        traces,
-        open,
+        ...best.result,
+        selectedAttempt: best.number,
+        patch: best.patch,
         attempts: run.attempts,
         events: run.events,
-        pixels: strip(frames),
       })
       return
     } finally {

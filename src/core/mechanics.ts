@@ -29,7 +29,7 @@ export const nouns = {
 export function clauses(prompt: string) {
   return prompt
     .toLowerCase()
-    .split(/[，,；;。.!?、]|并且|同时|然后|但(?:是)?|(?=保留)|\band\b|\bbut\b/)
+    .split(/[，,；;。.!?、]|并且|同时|然后|而且|然而|而|却|但(?:是)?|(?=保留)|\band\b|\bbut\b/)
     .map((s) => s.trim())
     .filter(Boolean)
 }

@@ -1,0 +1,125 @@
+{
+  "runtime": "v26.0.0",
+  "v8": "14.6.202.33-node.19",
+  "chromium": "158.0.8127.37",
+  "strategySource": "Isolated HTTP protocol fixture assigns each suggestion from the submitted PNGs. Chromium renders on the reported GPU. The production workbench executes and verifies each patch.",
+  "strategies": {
+    "reduce-exposure": {
+      "provider": "dgx",
+      "model": "Qwen/Qwen2.5-VL-32B-Instruct",
+      "observed": [
+        "reduce-exposure",
+        "reduce-exposure",
+        "reduce-exposure",
+        "reduce-exposure"
+      ],
+      "passed": true,
+      "baseline": 682,
+      "won": true,
+      "selected": 2,
+      "attempts": [
+        {
+          "passed": false,
+          "clipped": 577,
+          "minCameraMean": 78.68079969618056,
+          "exposure": 0.72,
+          "reflectionGain": 4.978,
+          "roughness": 0.12
+        },
+        {
+          "passed": true,
+          "clipped": 0,
+          "minCameraMean": 87.28434244791667,
+          "exposure": 1,
+          "reflectionGain": 0.35,
+          "roughness": 0.76
+        }
+      ]
+    },
+    "roughen-canopy": {
+      "provider": "dgx",
+      "model": "Qwen/Qwen2.5-VL-32B-Instruct",
+      "observed": [
+        "roughen-canopy",
+        "roughen-canopy",
+        "roughen-canopy",
+        "roughen-canopy"
+      ],
+      "passed": true,
+      "baseline": 682,
+      "won": true,
+      "selected": 2,
+      "attempts": [
+        {
+          "passed": false,
+          "clipped": 624,
+          "minCameraMean": 90.56803385416667,
+          "exposure": 1,
+          "reflectionGain": 4.381,
+          "roughness": 0.12
+        },
+        {
+          "passed": true,
+          "clipped": 0,
+          "minCameraMean": 87.28434244791667,
+          "exposure": 1,
+          "reflectionGain": 0.35,
+          "roughness": 0.76
+        }
+      ]
+    }
+  },
+  "imports": [
+    {
+      "label": "2.1.0-valid",
+      "toast": "已载入 unsafe-spawn",
+      "overlapPx2": 0
+    },
+    {
+      "label": "2.0.0-valid",
+      "toast": "已载入 canopy-bloom-clip",
+      "overlapPx2": 0
+    },
+    {
+      "label": "forged-pngSha256",
+      "toast": "重放凭证校验失败 · C6 PNG SHA-256 不一致",
+      "overlapPx2": 0
+    },
+    {
+      "label": "forged-clipped",
+      "toast": "重放凭证校验失败 · PNG 测量不一致 · C6 clipped",
+      "overlapPx2": 0
+    },
+    {
+      "label": "forged-mean",
+      "toast": "重放凭证校验失败 · PNG 测量不一致 · C6 mean",
+      "overlapPx2": 0
+    },
+    {
+      "label": "independent-audit",
+      "toast": "重放凭证校验失败 · C1 PNG SHA-256 不一致",
+      "overlapPx2": 0
+    }
+  ],
+  "consoleErrors": [],
+  "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+  "navigation": {
+    "seed": 1784586863,
+    "won": true,
+    "beforeTick": 227,
+    "afterTick": 222,
+    "passed": true,
+    "canonical": true,
+    "probesHTTP": [
+      200
+    ],
+    "tapeSha256": "4f52cbfb068219a8c2e1c3efb21fabc8f2248d094a3b623844c5fd544dbb2915",
+    "crossRuntime": {
+      "node": "v24.20.0",
+      "v8": "13.6.233.17-node.53",
+      "arch": "arm64",
+      "platform": "linux",
+      "probesHTTP": 200
+    }
+  }
+}

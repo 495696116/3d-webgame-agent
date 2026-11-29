@@ -1,3 +1,4 @@
+import { verifyBrowserWitness } from './render/witness'
 import { receipt } from './core/mechanics'
 import { thresholds, type VisualFrame, type VisualWitness, type Critique } from './core/visual'
 import './ui/style.css'
@@ -45,6 +46,7 @@ type StageEvent = { seq: number; stage: number; message: string; ms: number }
 type Verification = {
   passed: boolean
   retry?: boolean
+  selectedAttempt?: number
   patch?: Patch
   pixels: Omit<VisualFrame, 'image'>[]
   attempts: {
@@ -102,6 +104,7 @@ let before: Physics | undefined,
   cases: Replay[] = []
 let imported: Replay | undefined
 let witness: VisualWitness | undefined
+let importSequence = 0
 let sampling = false
 const emptyReview = (): Critique => ({
   source: '',
@@ -348,10 +351,17 @@ function inspector() {
   el<HTMLInputElement>('replay-file').onchange = async (e) => {
     const file = (e.target as HTMLInputElement).files?.[0]
     if (!file) return
+    const sequence = ++importSequence
+    let revision = selectedRevision
     try {
       if (file.size > 3_000_000) throw Error('重放包超过 3 MB')
       const pack = parseReplay(await file.text(), scene)
-      await loadScene(pack.scene, '导入重放 · ' + (pack.engineVersion || '1.0'), pack.rules)
+      if (pack.visualWitness) await verifyBrowserWitness(pack.visualWitness)
+      if (sequence !== importSequence || revision !== selectedRevision || busy || preparing) return
+      const loading = loadScene(pack.scene, '导入重放 · ' + (pack.engineVersion || '1.0'), pack.rules)
+      revision = selectedRevision
+      await loading
+      if (sequence !== importSequence || revision !== selectedRevision) return
       if (pack.afterRules) {
         healed = new Game(pack.afterScene ?? scene, pack.afterRules)
         world.setRepaired(healed)
@@ -374,7 +384,8 @@ function inspector() {
       controls()
       notify('已载入 ' + pack.caseId)
     } catch (error) {
-      notify((error as Error).message)
+      if (sequence === importSequence && revision === selectedRevision)
+        notify('重放凭证校验失败 · ' + (error as Error).message)
     }
   }
 }
@@ -735,6 +746,7 @@ async function execute(): Promise<Report> {
     patch = result.patch
     ingest(result.events)
     let verification: Verification
+    const candidates = [{ physics: before, frames: images }]
     for (;;) {
       healed = new Game(patch.scene ?? scene, patch.rules)
       world.setRepaired(healed)
@@ -752,8 +764,21 @@ async function execute(): Promise<Report> {
         frames: fixedImages,
         repeatHashes: world.capture(fixed, cameraPlan).map((f) => f.frameHash),
       })
+      candidates.push({ physics: after, frames: fixedImages })
       ingest(verification.events)
-      if (!verification.retry) break
+      if (!verification.retry) {
+        const index = verification.selectedAttempt!
+        patch = verification.patch!
+        if (index !== candidates.length - 1) {
+          after = candidates[index].physics
+          fixedImages = candidates[index].frames
+          healed = new Game(patch.scene ?? scene, patch.rules)
+          world.setRepaired(healed)
+          world.bind(healed)
+          world.setGrid(after, true)
+        }
+        break
+      }
       patch = verification.patch!
       stage(3, 'Attempt #' + (verification.attempts.length + 1) + ' · 根据本轮六机位反馈重编补丁')
     }
@@ -786,7 +811,10 @@ async function execute(): Promise<Report> {
     phase = -1
     lastEvent = verification.passed
       ? `回归通过 · ${verification.attempts.length} 轮补丁 · ${verification.traces.length} 项重放 · 通关 ${after.goal.tick} T`
-      : '回归仍有缺陷 · ' + verification.open.map((d) => d.code).join('、')
+      : '保留已验证版本 #' +
+        verification.selectedAttempt +
+        ' · 回归仍有缺陷 · ' +
+        verification.open.map((d) => d.code).join('、')
     seek(0)
     renderFrames()
     return report

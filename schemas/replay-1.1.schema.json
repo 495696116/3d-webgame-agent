@@ -1,0 +1,760 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:3d-webgame-agent:replay:1.1",
+  "title": "3D WebGame Agent replay 1.1",
+  "description": "Structural contract. Consumers additionally verify seed equality, contiguous clocks, sample ticks, PNG SHA-256 and decoded pixel metrics. Supported engine releases are explicitly enumerated.",
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "const": "1.1"
+    },
+    "engineVersion": {
+      "enum": ["2.0.0", "2.1.0"]
+    },
+    "caseId": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{1,100}$"
+    },
+    "seed": {
+      "$ref": "#/$defs/seed"
+    },
+    "scene": {
+      "$ref": "#/$defs/scene"
+    },
+    "afterScene": {
+      "$ref": "#/$defs/scene"
+    },
+    "rules": {
+      "$ref": "#/$defs/rules"
+    },
+    "beforeRules": {
+      "$ref": "#/$defs/rules"
+    },
+    "afterRules": {
+      "$ref": "#/$defs/rules"
+    },
+    "initialState": {
+      "$ref": "#/$defs/state"
+    },
+    "actions": {
+      "$ref": "#/$defs/actions"
+    },
+    "detectedDefect": {
+      "$ref": "#/$defs/defect"
+    },
+    "visualWitness": {
+      "$ref": "#/$defs/visualWitness"
+    },
+    "playthrough": {
+      "type": "object",
+      "properties": {
+        "before": {
+          "$ref": "#/$defs/actions"
+        },
+        "after": {
+          "$ref": "#/$defs/actions"
+        }
+      },
+      "required": ["before", "after"]
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "engineVersion",
+    "caseId",
+    "seed",
+    "scene",
+    "beforeRules",
+    "afterRules",
+    "initialState",
+    "actions",
+    "detectedDefect",
+    "visualWitness"
+  ],
+  "$defs": {
+    "point": {
+      "type": "object",
+      "properties": {
+        "x": {
+          "type": "number",
+          "minimum": -10,
+          "maximum": 10
+        },
+        "z": {
+          "type": "number",
+          "minimum": -10,
+          "maximum": 10
+        }
+      },
+      "required": ["x", "z"]
+    },
+    "seed": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 4294967295
+    },
+    "block": {
+      "type": "object",
+      "properties": {
+        "x": {
+          "type": "number",
+          "minimum": -10,
+          "maximum": 10
+        },
+        "z": {
+          "type": "number",
+          "minimum": -10,
+          "maximum": 10
+        },
+        "w": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "exclusiveMaximum": 10
+        },
+        "d": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "exclusiveMaximum": 10
+        },
+        "h": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "exclusiveMaximum": 10
+        },
+        "kind": {
+          "enum": ["rail", "stele", "pillar"]
+        }
+      },
+      "required": ["x", "z", "w", "d", "h", "kind"]
+    },
+    "mechanisms": {
+      "type": "object",
+      "properties": {
+        "keys": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/point"
+          },
+          "minItems": 0,
+          "maxItems": 8
+        },
+        "gate": {
+          "$ref": "#/$defs/point"
+        },
+        "platform": {
+          "$ref": "#/$defs/point"
+        },
+        "waves": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 6
+        },
+        "platformRequired": {
+          "type": "boolean"
+        },
+        "jumpRequired": {
+          "type": "boolean"
+        }
+      },
+      "required": ["keys", "waves"],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "keys": {
+                "minItems": 1,
+                "type": "array"
+              }
+            },
+            "type": "object"
+          },
+          "then": {
+            "required": ["gate"],
+            "type": "object",
+            "properties": {
+              "gate": true
+            }
+          },
+          "else": {
+            "not": {
+              "required": ["gate"],
+              "type": "object",
+              "properties": {
+                "gate": true
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": ["platformRequired"],
+            "properties": {
+              "platformRequired": {
+                "const": true
+              }
+            },
+            "type": "object"
+          },
+          "then": {
+            "required": ["platform", "gate"],
+            "type": "object",
+            "properties": {
+              "platform": true,
+              "gate": true
+            }
+          }
+        }
+      ]
+    },
+    "scene": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,80}$"
+        },
+        "template": {
+          "enum": ["ridge", "bridge", "forge"]
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "prompt": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "seed": {
+          "$ref": "#/$defs/seed"
+        },
+        "biome": {
+          "enum": ["jade", "frost", "ember", "sand"]
+        },
+        "spawn": {
+          "$ref": "#/$defs/point"
+        },
+        "goal": {
+          "$ref": "#/$defs/point"
+        },
+        "blocks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/block"
+          },
+          "minItems": 0,
+          "maxItems": 50
+        },
+        "hazards": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/point"
+          },
+          "minItems": 0,
+          "maxItems": 30
+        },
+        "enemy": {
+          "type": "boolean"
+        },
+        "rocks": {
+          "type": "boolean"
+        },
+        "mechanisms": {
+          "$ref": "#/$defs/mechanisms"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "prompt",
+        "seed",
+        "biome",
+        "spawn",
+        "goal",
+        "blocks",
+        "hazards",
+        "enemy",
+        "rocks"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "rocks": {
+                "const": false
+              }
+            },
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "mechanisms": {
+                "properties": {
+                  "waves": {
+                    "const": 0
+                  }
+                },
+                "type": "object"
+              }
+            },
+            "type": "object"
+          },
+          "else": {
+            "properties": {
+              "mechanisms": {
+                "properties": {
+                  "waves": {
+                    "minimum": 1,
+                    "type": "number"
+                  }
+                },
+                "type": "object"
+              }
+            },
+            "type": "object"
+          }
+        }
+      ]
+    },
+    "rules": {
+      "type": "object",
+      "properties": {
+        "collision": {
+          "enum": ["reject-manifold", "slide-project"]
+        },
+        "parry": {
+          "enum": ["sample-held", "latch-edge"]
+        },
+        "socketY": {
+          "type": "number",
+          "minimum": -10,
+          "maximum": 10
+        },
+        "metalness": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "roughness": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "reflectionGain": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 10
+        },
+        "exposure": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 10
+        },
+        "spawnClearance": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 10
+        }
+      },
+      "required": [
+        "collision",
+        "parry",
+        "socketY",
+        "metalness",
+        "roughness",
+        "reflectionGain",
+        "exposure",
+        "spawnClearance"
+      ],
+      "additionalProperties": false
+    },
+    "state": {
+      "type": "object",
+      "properties": {
+        "x": {
+          "type": "number"
+        },
+        "z": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        },
+        "vy": {
+          "type": "number"
+        },
+        "facing": {
+          "type": "number"
+        },
+        "stride": {
+          "type": "number"
+        },
+        "parries": {
+          "type": "number"
+        },
+        "parryTicks": {
+          "type": "number"
+        },
+        "attackTicks": {
+          "type": "number"
+        },
+        "hp": {
+          "type": "number"
+        },
+        "hitTicks": {
+          "type": "number"
+        },
+        "enemyX": {
+          "type": "number"
+        },
+        "enemyZ": {
+          "type": "number"
+        },
+        "enemyHp": {
+          "type": "number"
+        },
+        "rockX": {
+          "type": "number"
+        },
+        "rockZ": {
+          "type": "number"
+        },
+        "rockPhase": {
+          "type": "number"
+        },
+        "keyMask": {
+          "type": "number"
+        },
+        "rockWave": {
+          "type": "number"
+        },
+        "tick": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "rng": {
+          "$ref": "#/$defs/seed"
+        },
+        "moving": {
+          "type": "boolean"
+        },
+        "held": {
+          "type": "boolean"
+        },
+        "gateOpen": {
+          "type": "boolean"
+        },
+        "onPlatform": {
+          "type": "boolean"
+        },
+        "platformVisited": {
+          "type": "boolean"
+        },
+        "jumped": {
+          "type": "boolean"
+        },
+        "won": {
+          "type": "boolean"
+        }
+      },
+      "required": ["tick", "x", "z"]
+    },
+    "input": {
+      "type": "object",
+      "properties": {
+        "x": {
+          "type": "number",
+          "minimum": -1,
+          "maximum": 1
+        },
+        "z": {
+          "type": "number",
+          "minimum": -1,
+          "maximum": 1
+        },
+        "jump": {
+          "type": "boolean"
+        },
+        "attack": {
+          "type": "boolean"
+        },
+        "edges": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "ms": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 100
+              },
+              "down": {
+                "type": "boolean"
+              }
+            },
+            "required": ["ms", "down"]
+          },
+          "minItems": 0,
+          "maxItems": 32
+        }
+      },
+      "required": []
+    },
+    "actions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "tick": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "dt": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 100
+          },
+          "input": {
+            "$ref": "#/$defs/input"
+          }
+        },
+        "required": ["tick", "dt", "input"]
+      },
+      "minItems": 1,
+      "maxItems": 12000
+    },
+    "defect": {
+      "type": "object",
+      "properties": {
+        "severity": {
+          "enum": ["P0", "P1", "P2"]
+        },
+        "code": {
+          "type": "string"
+        },
+        "evidence": {
+          "type": "string"
+        }
+      },
+      "required": ["severity", "code", "evidence"]
+    },
+    "thresholds": {
+      "type": "object",
+      "properties": {
+        "channelFloor": {
+          "const": 248
+        },
+        "maxClippedPerCamera": {
+          "const": 0
+        },
+        "minMean": {
+          "const": 56
+        },
+        "minCameraMean": {
+          "const": 56
+        }
+      },
+      "required": ["channelFloor", "maxClippedPerCamera", "minMean", "minCameraMean"]
+    },
+    "frame": {
+      "type": "object",
+      "properties": {
+        "camera": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 5
+        },
+        "cameraId": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 5
+        },
+        "width": {
+          "const": 256
+        },
+        "height": {
+          "const": 144
+        },
+        "tick": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "clipped": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 36864
+        },
+        "mean": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 255
+        },
+        "contrast": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 255
+        },
+        "frameHash": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}$"
+        },
+        "pngSha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "image": {
+          "type": "string",
+          "pattern": "^data:image/png;base64,[A-Za-z0-9+/]+={0,2}$"
+        }
+      },
+      "required": [
+        "camera",
+        "cameraId",
+        "width",
+        "height",
+        "tick",
+        "clipped",
+        "mean",
+        "contrast",
+        "frameHash",
+        "pngSha256",
+        "image"
+      ]
+    },
+    "sixFrames": {
+      "type": "array",
+      "minItems": 6,
+      "maxItems": 6,
+      "prefixItems": [
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/frame"
+            },
+            {
+              "properties": {
+                "cameraId": {
+                  "const": 0
+                },
+                "camera": {
+                  "const": 0
+                }
+              },
+              "type": "object"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/frame"
+            },
+            {
+              "properties": {
+                "cameraId": {
+                  "const": 1
+                },
+                "camera": {
+                  "const": 1
+                }
+              },
+              "type": "object"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/frame"
+            },
+            {
+              "properties": {
+                "cameraId": {
+                  "const": 2
+                },
+                "camera": {
+                  "const": 2
+                }
+              },
+              "type": "object"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/frame"
+            },
+            {
+              "properties": {
+                "cameraId": {
+                  "const": 3
+                },
+                "camera": {
+                  "const": 3
+                }
+              },
+              "type": "object"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/frame"
+            },
+            {
+              "properties": {
+                "cameraId": {
+                  "const": 4
+                },
+                "camera": {
+                  "const": 4
+                }
+              },
+              "type": "object"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/frame"
+            },
+            {
+              "properties": {
+                "cameraId": {
+                  "const": 5
+                },
+                "camera": {
+                  "const": 5
+                }
+              },
+              "type": "object"
+            }
+          ]
+        }
+      ]
+    },
+    "visualWitness": {
+      "type": "object",
+      "properties": {
+        "initialState": {
+          "$ref": "#/$defs/state"
+        },
+        "actions": {
+          "$ref": "#/$defs/actions"
+        },
+        "before": {
+          "$ref": "#/$defs/sixFrames"
+        },
+        "after": {
+          "$ref": "#/$defs/sixFrames"
+        },
+        "thresholds": {
+          "$ref": "#/$defs/thresholds"
+        }
+      },
+      "required": ["initialState", "actions", "before", "after", "thresholds"]
+    }
+  }
+}

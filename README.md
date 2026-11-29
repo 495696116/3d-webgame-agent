@@ -1,4 +1,4 @@
-# 3D WebGame Agent 2.0
+# 3D WebGame Agent 2.1
 
 魔搭 × Qoder × 盛趣游戏「AI+∞ 第三期：AI 造游戏」参赛作品。这个 MIT 工作台让创作者输入一句玩法构想，生成可玩的 Three.js 关卡，再观察 Agent 怎样找到缺陷、修改规则，并用原来的输入复测。
 
@@ -45,7 +45,7 @@ npm start
 | Creator | 样板工程或自然语言蓝图 | 装载场景与规则模块，生成种子、碰撞体、可玩目标和独立关卡程序 |
 | Playtest Probe | `window.__GAME_DEBUG__` | 读取状态，洪泛网格，验证出生点经钥匙、门到终点的连续胶囊路径，在 900 tick 内用真实输入驱动通关，另测八向步进、跨帧短按及出生伤害，生成可重放用例 |
 | Blind Visual Critic | 同一 WebGL 场景的六个固定机位 | 抓取无损 PNG，计算过曝、亮度与 P90−P10 对比度。可调用视觉模型，输入只含图像和盲审问题 |
-| Self-Heal & Regression | 物理与图像反馈 | 消费机位诊断，生成 AST 规则修改与阻断墙几何改动。每个候选均重跑物理、Bot 与六机位，最多四轮，所有断言通过才结束 |
+| Self-Heal & Regression | 物理与图像反馈 | 消费机位诊断，生成 AST 规则修改与阻断墙几何改动。每个候选均重跑物理、Bot 与六机位，最多三轮。高光改善不足 50% 或新增暗机位时切换材质策略。保留通过最多断言的实测候选，只有全部通过时报告 PASS |
 
 界面可切换修前及修后网格，每侧使用对应的可达格、卡点及终点路线。T=0 和 T=12 按钮可恢复盲审器实际使用的起始状态与动作，两者相机编号分别为 C05 和 C06。双态 Diff 保留每轮补丁和实跑结论。SSE 传递实际阶段事件。未配置推理服务时，规则引擎按实测反馈生成补丁。失败断言会保留在回归报告中。在线调用超时或模型返回无效蓝图时，工作台记录原因并回退到本地生成或像素诊断。画面、测量以及逻辑断言始终在本地工程内执行。
 
@@ -64,6 +64,12 @@ npm start
 | `playthrough` | 机器人分别从出生点执行的两份完整通关尝试 |
 | `visualWitness` | 独立采样轨迹和阈值、前后各六张内嵌 PNG、机位编号、tick、亮度、溢出像素与 PNG SHA-256 |
 
+1.1 重放精确支持引擎 `2.0.0` 与 `2.1.0`，新包写入 `2.1.0`。其他发行版需要独立的兼容性验证。结构可用 Draft 2020-12 验证器检查。工作台也在 `/schemas/replay-1.1.schema.json` 提供同一文件。[机器可读 Schema](schemas/replay-1.1.schema.json)
+
+2.1 规划器将移动轴取整到 0.0001。浏览器提交的动作逐 tick 在服务端执行，连续位置和握点距离的绝对容差为 0.0001，可达性、胜负、帧号和卡点数量要求完全一致。
+
+浏览器导入时在 HTTPS 或回环地址使用 Web Crypto 复核前后各六张 PNG 的 SHA-256，并在离屏 Canvas 解码像素、重算裁剪数、亮度、对比度和帧摘要。任一机位失败会显示错误，当前工程继续可用。
+
 CLI 读取导出包，解码全部 PNG 并重算直方图、SHA-256 与双态物理断言，再执行实际通关轨迹。视觉部分复验包内采样，可在工作台导入并运行闭环重新绘制 GPU 画面。`1.0` 文件迁移缺失的状态字段，仅在原始规则缺项时按样板补齐。
 
 需要浏览器测试时，macOS 默认选择已安装的 Google Chrome 并请求 ANGLE Metal。Linux 默认找系统 Chromium 并使用 SwiftShader。可设置 `CHROMIUM_PATH` 指向可执行文件，或运行 `npx playwright-core install chromium` 安装对应版本。下列浏览器命令需要工作台已运行。
@@ -81,9 +87,12 @@ npm run probe -- --prompt '冰峡中的四柱剑阵，带追击守卫'
 npm run test:e2e -- --out artifacts/review-1280w
 # 在 Apple 芯片上要求实际 Metal 渲染器
 npm run test:e2e -- --metal --out artifacts/metal --report artifacts/metal.json
+npm run test:release -- --metal --report artifacts/release.json
 ```
 
 `npm test` 检查缺陷可达性、动作与骨骼测量、AST 改写、无副作用的复测、生成和改造、序列化重放以及 OpenAI 兼容 HTTP 协议。`test:e2e` 从界面点击运行按钮，验证双态播放、进度条、单步、导出、键盘接管、六机位图像和部署抽屉；它在断网的独立浏览器上下文里重新打开下载的 HTML 游戏。它也检查三种桌面尺寸、控制台与请求、16 轮 GPU buffer 计数，以及原始封路夹具从检出 P0 到实际通关的完整过程。脚本写出六张固定尺寸截图和机器可读报告。
+
+配套的 `test:release` 重跑种子 1784586863，可选参数 `--compare-container <容器ID>` 会将浏览器原始探针请求原样发给回环端口上的第二个 Node 运行时。脚本还分别篡改包内摘要、裁剪数和亮度，并在 1280 × 720 测量导入提示与主按钮的重叠面积。两种上游建议由隔离的 HTTP 测试端点指定，画面、补丁和逐轮回归都在生产工作台执行。真实 GB10 的双模型推理另由部署脚本验收。[2.1 Apple Metal 验收记录](docs/acceptance.v2.1.apple-metal.json)
 
 ## 配置推理端点
 

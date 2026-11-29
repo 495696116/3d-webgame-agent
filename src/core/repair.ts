@@ -31,6 +31,7 @@ export function repair(
   diagnosis: Pixels[] | Finding[],
   attempt = 1,
   scene?: SceneSpec,
+  fallback?: { material: boolean; exposure?: number },
 ): Patch {
   const edits: Edit[] = [],
     draft = { ...rules }
@@ -48,14 +49,16 @@ export function repair(
       ? pixelFindings(diagnosis as Pixels[])
       : (diagnosis as Finding[])
   const highlights = findings.filter((f) => f.code === 'HIGHLIGHT_CLIP')
-  if (highlights.length) {
+  if (highlights.length || fallback?.material) {
     if (
-      highlights.some((f) => f.suggestedFix === 'roughen-canopy') &&
-      (draft.metalness > 0.5 || draft.reflectionGain > 1)
+      fallback?.material ||
+      (highlights.some((f) => f.suggestedFix === 'roughen-canopy') &&
+        (draft.metalness > 0.5 || draft.reflectionGain > 1))
     ) {
       if (attempt === 1)
         set('reflectionGain', Number((draft.reflectionGain * 0.88).toFixed(3)), 'HIGHLIGHT_CLIP')
       else {
+        if (fallback?.exposure !== undefined) set('exposure', fallback.exposure, '恢复已验证的照明')
         set('metalness', 0.08, 'HIGHLIGHT_CLIP')
         set('roughness', 0.76, 'HIGHLIGHT_CLIP')
         set('reflectionGain', 0.35, 'HIGHLIGHT_CLIP')

@@ -3,7 +3,8 @@ import type { VisualWitness } from './visual'
 import { rules as ridgeRules } from '../../scenes/ridge/rules'
 import { rules as bridgeRules } from '../../scenes/bridge/rules'
 import { rules as forgeRules } from '../../scenes/forge/rules'
-export const ENGINE_VERSION = '2.0.0'
+export const ENGINE_VERSION = '2.1.0'
+export const replayEngineVersions = ['2.0.0', ENGINE_VERSION] as const
 export const DT = 1000 / 60
 export const DEFAULT_SEED = 20261129
 export const RADIUS = 0.36
