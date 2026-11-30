@@ -32,7 +32,7 @@ import { type Patch } from './core/repair'
 import { emitProgram, revise as reviseDraft } from './core/project'
 import { parseRules } from './core/rule-ast'
 import { parseReplay } from './core/contract'
-import { World, cameraNames } from './render/world'
+import { World, bloomPeakLimit, cameraNames } from './render/world'
 import { Keyboard } from './control'
 
 document.querySelector('#app')!.innerHTML = template
@@ -73,6 +73,11 @@ interface Report {
   afterPixels: ReturnType<typeof visualSummary>
   beforeCameras: Pixels[]
   afterCameras: Pixels[]
+  renderChecks: {
+    occlusion: ReturnType<World['occlusionProbe']>
+    bloomBefore: ReturnType<typeof bloomEvidence>
+    bloomAfter: ReturnType<typeof bloomEvidence>
+  }
   patch: Patch
   verification: Verification
   review: Critique
@@ -101,7 +106,8 @@ let before: Physics | undefined,
   after: Physics | undefined,
   images: Capture[] = [],
   fixedImages: Capture[] = [],
-  cases: Replay[] = []
+  cases: Replay[] = [],
+  occlusion: ReturnType<World['occlusionProbe']> | undefined
 let imported: Replay | undefined
 let witness: VisualWitness | undefined
 let importSequence = 0
@@ -189,8 +195,31 @@ function timeline() {
     .join('')
   el('stage-counter').textContent =
     `${new Set(events.filter((e) => e.stage !== 3 || !!report).map((e) => e.stage)).size} / 4`
+  el('case-count').textContent = before ? String(cases.length) : '—'
+  el('camera-count').textContent = images.length ? String(images.length) : '—'
   el('event-line').textContent =
-    lastEvent || (before ? `基线已采集 · ${cases.length} 个可重放缺陷` : '正在装载场景契约')
+    lastEvent || (before ? '基线已采集，等待自愈' : '正在装载场景契约')
+}
+function bloomEvidence(shots: Capture[]) {
+  const values = shots.flatMap((shot) => shot.bloom ? [shot.bloom] : [])
+  if (values.length !== 6) return undefined
+  const raw = Math.max(...values.map((value) => value.raw))
+  const limited = Math.max(...values.map((value) => value.limited))
+  const invalid = values.reduce((sum, value) => sum + value.invalid, 0)
+  return { raw, limited, invalid, passed: invalid === 0 && limited <= bloomPeakLimit }
+}
+const peak = (value: number) => (value === 6553.5 ? '≥' : '') + value.toFixed(1)
+function renderChecks() {
+  const source = mode === 'healed' ? fixedImages : images
+  const bloom = bloomEvidence(source)
+  const repairedBloom = mode === 'compare' && bloomEvidence(fixedImages)
+  const hdrText = (reading: NonNullable<ReturnType<typeof bloomEvidence>>) =>
+    peak(reading.raw) + ' → ' + peak(reading.limited)
+  return `<div class="render-checks">
+    <div><span title="以真实场景松树网格检测遮挡，离开视线后恢复不透明">视线遮挡 · 半透明</span><b class="${occlusion?.passed ? 'good' : 'bad'}">${occlusion ? (occlusion.passed ? 'α 0.30 / 恢复 1.00' : '未通过') : '—'}</b></div>
+    <div><span title="六个采样机位的线性 RGB 峰值，读自 GPU 泛光输入与限幅输出">泛光 HDR 峰值</span><b class="${bloom && (!bloom.passed || (repairedBloom && !repairedBloom.passed)) ? 'bad' : 'good'}">${bloom ? hdrText(bloom) : '—'}${repairedBloom ? ' / ' + hdrText(repairedBloom) : ''}</b></div>
+    <div><span>单文件 HTML</span><b class="good">内嵌运行时 · 禁用联网</b></div>
+  </div>`
 }
 function renderFrames() {
   const shots = mode === 'healed' && fixedImages.length ? fixedImages : images
@@ -232,7 +261,7 @@ function metricTable() {
       badAfter: !!a?.stuck.length,
     },
     {
-      label: '高光溢出',
+      label: '六机位过曝白点',
       before: v.clipped + ' px',
       after: a && h.clipped + ' px',
       fail: v.clipped > 0,
@@ -280,7 +309,8 @@ function metricTable() {
     )
   return (
     (templateId(scene) === 'forge' ? receiptMarkup(scene) : '') +
-    `<table class="measure"><thead><tr><th>测量项</th><th>修前实测</th><th>修后复测</th></tr></thead><tbody>${rows.map((r) => `<tr><td>${r.label}</td><td class="${r.fail ? 'bad' : ''}">${r.before}</td><td class="${a ? (r.badAfter ? 'bad' : 'good') : 'waiting'}">${r.after ?? '—'}</td></tr>`).join('')}</tbody></table>`
+    `<table class="measure"><thead><tr><th>测量项</th><th>修前实测</th><th>修后复测</th></tr></thead><tbody>${rows.map((r) => `<tr><td>${r.label}</td><td class="${r.fail ? 'bad' : ''}">${r.before}</td><td class="${a ? (r.badAfter ? 'bad' : 'good') : 'waiting'}">${r.after ?? '—'}</td></tr>`).join('')}</tbody></table>` +
+    renderChecks()
   )
 }
 function inspector() {
@@ -623,7 +653,8 @@ async function baseline() {
   if (version !== selectedRevision) return
   const game = window.__GAME_DEBUG__
   before = probe(game)
-  images = world.capture(game)
+  images = world.capture(game, undefined, true)
+  occlusion = world.occlusionProbe()
   cases = [...before.cases, ...visualCases(game, images)]
   world.setGrid(before)
   if (cases.length) setCase(0)
@@ -657,6 +688,7 @@ async function loadScene(spec: SceneSpec, generatedBy = 'Deterministic Engine', 
   before = after = undefined
   images = []
   fixedImages = []
+  occlusion = undefined
   cases = []
   imported = undefined
   cursor = caseIndex = camera = 0
@@ -726,7 +758,7 @@ async function execute(): Promise<Report> {
       (imported && ['HIGHLIGHT_CLIP', 'LOW_EXPOSURE'].includes(imported.detectedDefect.code)
         ? imported
         : { initialState: initial(scene), actions: motionPlan(game) })
-    images = world.capture(game, cameraPlan)
+    images = world.capture(game, cameraPlan, true)
     cases = [...before.cases, ...visualCases(game, images)]
     renderFrames()
     if (imported) cases = prioritize([imported, ...cases.filter((c) => c.caseId !== imported!.caseId)])
@@ -758,7 +790,7 @@ async function execute(): Promise<Report> {
       const fixed = window.__GAME_DEBUG__
       after = probe(fixed)
       world.setGrid(after, true)
-      fixedImages = world.capture(fixed, cameraPlan)
+      fixedImages = world.capture(fixed, cameraPlan, true)
       verification = await api<Verification>(url + '/verify', {
         physics: after,
         frames: fixedImages,
@@ -791,7 +823,7 @@ async function execute(): Promise<Report> {
       before: signed(images, visual.pixels),
       after: signed(fixedImages, verification.pixels),
     }
-    const measurements = (shots: Capture[]) => shots.map(({ image: _image, ...pixels }) => pixels)
+    const measurements = (shots: Capture[]) => shots.map(({ image: _image, bloom: _bloom, ...pixels }) => pixels)
     report = {
       scene: scene.id,
       seed: scene.seed,
@@ -803,6 +835,11 @@ async function execute(): Promise<Report> {
       afterPixels: visualSummary(fixedImages),
       beforeCameras: measurements(images),
       afterCameras: measurements(fixedImages),
+      renderChecks: {
+        occlusion: occlusion!,
+        bloomBefore: bloomEvidence(images),
+        bloomAfter: bloomEvidence(fixedImages),
+      },
       patch,
       verification,
       review,
@@ -866,7 +903,7 @@ function showDialog(title: string, html: string) {
 function workshop() {
   showDialog(
     '自由造关工坊',
-    `<div class="author-mode"><label for="pitch">一句话描述玩法、地貌与机关</label><select id="author-mode" aria-label="创作方式"><option value="new">新建关卡</option><option value="revise">改造当前关卡</option></select></div><textarea id="pitch" maxlength="800">${esc(scene.prompt || presets[0])}</textarea><div id="compile-receipt"></div><div class="inspirations">${['熔岩断桥', '寒夜剑阵', '沙海遗迹'].map((s, i) => `<button data-preset="${i}">${s}</button>`).join('')}</div><p>生成后会立即执行试玩、六机位盲审与补丁回归。<br>当前工程由 ${esc(creator)} 生成，含 ${scene.blocks.length} 个场景碰撞体。</p><details class="source-preview"><summary>查看生成的关卡与规则代码</summary><pre>${esc(emitProgram(healed?.scene || scene, healed?.rules || bug.rules))}</pre></details><div class="dialog-actions"><button id="standalone" class="secondary">${icon('download')}单文件 HTML</button><button id="generate" class="primary">${icon('bolt')}生成并自愈</button></div>`,
+    `<div class="author-mode"><label for="pitch">一句话描述玩法、地貌与机关</label><select id="author-mode" aria-label="创作方式"><option value="new">新建关卡</option><option value="revise">改造当前关卡</option></select></div><textarea id="pitch" maxlength="800">${esc(scene.prompt || presets[0])}</textarea><div id="compile-receipt"></div><div class="inspirations">${['熔岩断桥', '寒夜剑阵', '沙海遗迹'].map((s, i) => `<button data-preset="${i}">${s}</button>`).join('')}</div><p>生成后立即试玩、盲审与回归。<br>当前工程含 ${scene.blocks.length} 个碰撞体，由 ${esc(creator)} 生成。</p><details class="source-preview"><summary>查看关卡与规则代码</summary><pre>${esc(emitProgram(healed?.scene || scene, healed?.rules || bug.rules))}</pre></details><div class="dialog-actions"><small>HTML 内嵌关卡与运行时，可断网打开。</small><button id="standalone" class="secondary">${icon('download')}单文件 HTML</button><button id="generate" class="primary">${icon('bolt')}生成并自愈</button></div>`,
   )
   const pitchInput = el<HTMLTextAreaElement>('pitch')
   const drawReceipt = () => {
@@ -905,13 +942,14 @@ function workshop() {
   }
   btn('standalone').onclick = async () => {
     try {
+      const level = healed ?? bug
       const res = await fetch('/standalone.js')
       if (!res.ok) throw Error('独立运行时读取失败')
       const runtime = (await res.text()).replace(/<\/script/gi, '<\\/script')
-      const program = emitProgram(healed?.scene || scene, healed?.rules || bug.rules)
-      const html = `<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(scene.title)}</title><style>*{box-sizing:border-box}body{margin:0;background:#0b0e14;color:#e3eaec;font:15px system-ui}main{height:100dvh;display:flex;flex-direction:column}header,footer{padding:12px 18px;background:#151b24;display:flex;align-items:center;gap:14px;flex-wrap:wrap}strong{color:#f4ab61}canvas{width:100%;flex:1;min-height:0;display:block}button{margin-left:auto;background:#f4ab61;padding:6px 10px;border:0;border-radius:4px}</style><main><header><strong>${esc(scene.title)}</strong><span id="status"></span><button>重新开始</button></header><canvas tabindex="0"></canvas><footer>WASD 移动 · J 挥刀 · K 弹反 · Space 跳跃 · 击败傀儡并抵达山门</footer></main><script>${runtime}</script><script>${program}</script></html>`
-      download('webgame-' + scene.seed + '.html', html, 'text/html;charset=utf-8')
-      notify('单文件游戏已导出')
+      const program = emitProgram(level.scene, level.rules)
+      const html = `<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(level.scene.title)}</title><style>*{box-sizing:border-box}body{margin:0;background:#0b0e14;color:#e3eaec;font:15px system-ui}main{height:100dvh;display:flex;flex-direction:column}header,footer{padding:12px 18px;background:#151b24;display:flex;align-items:center;gap:14px;flex-wrap:wrap}strong{color:#f4ab61}canvas{width:100%;flex:1;min-height:0;display:block}button{margin-left:auto;background:#f4ab61;padding:6px 10px;border:0;border-radius:4px}</style><main><header><strong>${esc(level.scene.title)}</strong><span id="status"></span><button>重新开始</button></header><canvas tabindex="0"></canvas><footer>WASD 移动 · J 挥刀 · K 弹反 · Space 跳跃 · 击败傀儡并抵达山门</footer></main><script>${runtime}</script><script>${program}</script></html>`
+      download('webgame-' + level.scene.seed + '.html', html, 'text/html;charset=utf-8')
+      notify('已导出自包含 HTML · 双击即可离线试玩')
     } catch (e) {
       notify((e as Error).message)
     }

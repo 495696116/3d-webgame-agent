@@ -6,6 +6,7 @@ import { DT, type Point, type Rules, type SceneSpec, type State } from '../core/
 import { histogram, motionPlan, type Capture } from '../core/probes'
 import { createRig } from '../core/rig'
 import { scenery } from './scenery'
+import { PlayerOcclusion, sceneryOccluder } from './occlusion'
 
 export const cameraNames = ['正视全景', '俯视 45°', '侧视特写', '逆光仰视', '运动 T+0', '运动 T+12']
 export const WIDTH = 256,
@@ -52,10 +53,24 @@ function character(enemy = false) {
   return { ...rig, legs }
 }
 const vert = `varying vec2 uv0; void main(){ uv0=uv; gl_Position=vec4(position.xy,0.,1.); }`
+export const bloomPeakLimit = 3
 const frag = `varying vec2 uv0; uniform sampler2D frame; uniform vec2 texel; uniform float exposure;
-vec3 bright(vec2 p){vec3 c=texture2D(frame,p).rgb;return c*max(0.,1.-1.6/max(.001,max(c.r,max(c.g,c.b))));}
+uniform bool measureBloom; uniform float bloomLimit;
+float peak(vec3 c){return max(c.r,max(c.g,c.b));}
+vec3 bloomInput(vec3 c){return c * min(1., bloomLimit / max(.001, peak(c)));}
+vec3 bloomSource(vec3 c){return c*max(0.,1.-1.6/max(.001,peak(c)));}
+vec3 bright(vec2 p){return bloomInput(bloomSource(texture2D(frame,p).rgb));}
 void main(){
- vec3 c=texture2D(frame,uv0).rgb, glow=bright(uv0)*.20;
+ vec3 c=texture2D(frame,uv0).rgb;
+ if(measureBloom){
+  vec3 source=bloomSource(c);
+  float raw=peak(source), limited=peak(bloomInput(source));
+  bool valid=raw>=0. && limited>=0. && limited<=bloomLimit+0.0001;
+  float code=floor(clamp(raw,0.,6553.5)*10.+.5);
+  gl_FragColor=vec4(mod(code,256.)/255.,clamp(limited/25.5,0.,1.),valid?0.:1.,floor(code/256.)/255.);
+  return;
+ }
+ vec3 glow=bright(uv0)*.20;
  for(int i=0;i<8;i++){float a=float(i)*.785398;vec2 off=vec2(cos(a),sin(a));glow+=bright(uv0+off*texel*2.)*.072+bright(uv0+off*texel*4.2)*.028;}
  c=1.-exp(-max(vec3(0.),(c+glow*.34)*exposure));
  c=mix(c*12.92,1.055*pow(c,vec3(1./2.4))-.055,step(vec3(.0031308),c));
@@ -93,12 +108,15 @@ export class World {
       frame: { value: this.hdr.texture },
       texel: { value: new T.Vector2() },
       exposure: { value: 1 },
+      measureBloom: { value: false },
+      bloomLimit: { value: bloomPeakLimit },
     },
     depthWrite: false,
     depthTest: false,
   })
   private environment: T.WebGLRenderTarget
   private scenery!: ReturnType<typeof scenery>
+  private occlusion?: PlayerOcclusion
   private hero!: ReturnType<typeof character>
   private enemy!: ReturnType<typeof character>
   private shadowLight!: T.DirectionalLight
@@ -196,6 +214,7 @@ export class World {
   }
   load(spec: SceneSpec) {
     this.shadowLight?.shadow.dispose()
+    this.occlusion?.dispose()
     disposeScene(this.scene)
     this.scene = new T.Scene()
     this.grid = new T.Group()
@@ -210,9 +229,8 @@ export class World {
     this.yaw = 0
     this.zoom = 1
     this.lastShadowRules = ''
-    this.scenery = scenery(this.scene, spec)
+    this.scenery = scenery(this.scene, spec, this.environment.texture)
     const p = this.scenery.palette
-    this.scenery.canopy.envMap = this.environment.texture
     this.scene.fog = new T.FogExp2(p.mist, 0.023)
     const sky = new T.Mesh(
       new T.SphereGeometry(100, 32, 16),
@@ -311,12 +329,14 @@ export class World {
         return mesh
       })
       if (m.gate) {
-        this.gate = new T.Mesh(
+        const gate = new T.Mesh(
           new T.BoxGeometry(6.2, 1.5, 0.25),
           new T.MeshStandardMaterial({ color: 0x916d47, metalness: 0.28, roughness: 0.7 }),
         )
-        this.gate.position.set(m.gate.x, 0.8, m.gate.z)
-        this.scene.add(this.gate)
+        gate.position.set(m.gate.x, 0.8, m.gate.z)
+        this.scene.add(gate)
+        this.scenery.occluders.push(sceneryOccluder([gate], true))
+        this.gate = gate
       }
       if (m.platform) {
         this.platform = new T.Mesh(
@@ -326,7 +346,11 @@ export class World {
         this.scene.add(this.platform)
       }
     }
+    this.occlusion = new PlayerOcclusion(this.scenery.occluders)
     this.renderer.shadowMap.needsUpdate = true
+  }
+  occlusionProbe() {
+    return this.occlusion!.probe()
   }
   setGrid(physics: Physics, fixed = false): void {
     if (fixed && this.alternate) return this.alternate.setGrid(physics, true)
@@ -525,6 +549,8 @@ export class World {
     }
     this.sync(s, r, interact)
     this.view(i, s, w / h, interact)
+    if (interact) this.occlusion!.update(this.camera.position, s.x, s.y + 0.11, s.z)
+    else this.occlusion!.clear()
     this.hdr.setSize(w, h)
     this.shader.uniforms.texel.value.set(1 / w, 1 / h)
     this.renderer.setScissorTest(false)
@@ -547,6 +573,7 @@ export class World {
   capture(
     game: Game,
     pack?: { initialState: State; actions: { dt: number; input: import('../core/model').Input }[] },
+    measureBloom = false,
   ): Capture[] {
     const saved = game.getState(),
       start = pack?.initialState ?? initial(game.scene)
@@ -569,13 +596,38 @@ export class World {
           )
         const metrics = histogram(data.data, WIDTH, HEIGHT, i, s.tick)
         ctx.putImageData(data, 0, 0)
-        shots.push({ ...metrics, image: this.scratch.toDataURL('image/png') })
+        const shot: Capture = { ...metrics, image: this.scratch.toDataURL('image/png') }
+        if (measureBloom) {
+          const world = this.alternate && game === this.repaired ? this.alternate : this
+          shot.bloom = world.measureBloom()
+        }
+        shots.push(shot)
       }
       return shots
     } finally {
       game.reset(saved)
       this.renderer.setRenderTarget(null)
     }
+  }
+  private measureBloom() {
+    const { measureBloom } = this.shader.uniforms
+    const { renderer } = this
+    measureBloom.value = true
+    try {
+      renderer.render(this.post, this.postCam)
+      renderer.readRenderTargetPixels(renderer.getRenderTarget()!, 0, 0, WIDTH, HEIGHT, this.bytes)
+    } finally {
+      measureBloom.value = false
+    }
+    // R and A store the uncapped peak in tenths. G stores the limited peak
+    // in tenths and B tracks values the quantized readback could conceal.
+    let raw = 0, limited = 0, invalid = 0
+    for (let i = 0; i < this.bytes.length; i += 4) {
+      raw = Math.max(raw, this.bytes[i] + 256 * this.bytes[i + 3])
+      limited = Math.max(limited, this.bytes[i + 1])
+      if (this.bytes[i + 2]) invalid++
+    }
+    return { raw: raw / 10, limited: limited / 10, invalid }
   }
   gpu() {
     const gl = this.renderer.getContext(),
@@ -586,6 +638,7 @@ export class World {
     this.alternate?.dispose()
     this.resizing?.disconnect()
     this.shadowLight.shadow.dispose()
+    this.occlusion?.dispose()
     disposeScene(this.scene)
     disposeScene(this.post)
     this.output.dispose()

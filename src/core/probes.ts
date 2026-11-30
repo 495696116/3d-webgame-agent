@@ -203,6 +203,7 @@ export interface Pixels {
 }
 export interface Capture extends Pixels {
   image: string
+  bloom?: { raw: number; limited: number; invalid: number }
 }
 export function histogram(
   bytes: Uint8Array | Uint8ClampedArray,

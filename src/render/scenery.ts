@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { random, type SceneSpec } from '../core/model'
+import { sceneryOccluder } from './occlusion'
 
 const palettes = {
   jade: {
@@ -68,12 +69,12 @@ type Pos = [number, number, number]
 export type Palette = typeof palettes.jade
 const v = (p: Pos) => new T.Vector3(...p)
 const color = (n: number, k = 1) => new T.Color(n).multiplyScalar(k)
-export function scenery(scene: T.Scene, spec: SceneSpec) {
+export function scenery(scene: T.Scene, spec: SceneSpec, environment: T.Texture) {
   const p = palettes[spec.biome],
     rng = random(spec.seed),
     rand = (min: number, max: number) => min + (max - min) * rng()
   const base = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.87, flatShading: true })
-  const canopy = new T.MeshStandardMaterial({ vertexColors: true, flatShading: true })
+  const canopy = new T.MeshStandardMaterial({ vertexColors: true, flatShading: true, envMap: environment })
   // Diffuse sky illumination comes from the hemisphere light. The local HDR
   // reflection probe contributes glossy radiance only, avoiding double lighting.
   canopy.onBeforeCompile = (shader) => {
@@ -83,8 +84,27 @@ export function scenery(scene: T.Scene, spec: SceneSpec) {
     )
   }
   const light = new T.MeshBasicMaterial({ vertexColors: true })
-  const batches = new Map<T.Material, T.BufferGeometry[]>(),
+  type Batches = Map<T.Material, T.BufferGeometry[]>
+  const batches: Batches = new Map(),
     matrix = new T.Matrix4()
+  const occluders: ReturnType<typeof sceneryOccluder>[] = []
+  let group: Batches | undefined
+  function meshBatches(parts: Batches) {
+    return Array.from(parts, ([mat, geos]) => {
+      const mesh = new T.Mesh(mergeGeometries(geos), mat)
+      mesh.castShadow = mat !== light
+      mesh.receiveShadow = mat !== light
+      scene.add(mesh)
+      for (const g of geos) g.dispose()
+      return mesh
+    })
+  }
+  function sceneryGroup(draw: () => void) {
+    group = new Map()
+    draw()
+    occluders.push(sceneryOccluder(meshBatches(group)))
+    group = undefined
+  }
   function place(
     g: T.BufferGeometry,
     pos: Pos,
@@ -106,8 +126,9 @@ export function scenery(scene: T.Scene, spec: SceneSpec) {
       for (let j = i; j < i + 3; j++) colors.set([c.r * shade, c.g * shade, c.b * shade], j * 3)
     }
     flat.setAttribute('color', new T.BufferAttribute(colors, 3))
-    if (!batches.has(mat)) batches.set(mat, [])
-    batches.get(mat)!.push(flat)
+    const parts = mat === light ? batches : group ?? batches
+    if (!parts.has(mat)) parts.set(mat, [])
+    parts.get(mat)!.push(flat)
   }
   function box(pos: Pos, size: Pos, c: number | T.Color, rot: Pos = [0, 0, 0], mat = base as T.Material) {
     place(new T.BoxGeometry(...size), pos, c, [1, 1, 1], rot, mat)
@@ -320,7 +341,7 @@ export function scenery(scene: T.Scene, spec: SceneSpec) {
     [-3.35, 3.6, 0.76],
     [-2.87, 5.2, 0.62],
   ])
-    trees(x, z, s, 0, green && (z === -3.2 || z === 2.65))
+    sceneryGroup(() => trees(x, z, s, 0, green && (z === -3.2 || z === 2.65)))
   function pillar(x: number, z: number, h: number, w: number) {
     box([x, 0.12, z], [w * 1.55, 0.25, w * 1.5], p.shade)
     box([x, 0.28, z], [w * 1.32, 0.14, w * 1.32], p.stone)
@@ -335,46 +356,51 @@ export function scenery(scene: T.Scene, spec: SceneSpec) {
       box([x, 0.32 + h * t, z], [w * 1.04, 0.11, w * 1.04], t === 0.74 ? p.metal : p.cliff)
     box([x, h + 0.37, z], [w * 1.3, 0.17, w * 1.25], p.stone)
   }
-  for (const b of spec.blocks) {
-    if (b.kind === 'rail') {
-      for (const z of [b.z - b.d / 2, b.z, b.z + b.d / 2])
-        box([b.x, b.h * 0.5, z], [b.w + 0.06, b.h, 0.23], p.shade)
-      for (const y of [0.27, 0.67]) box([b.x, y, b.z], [b.w, 0.095, b.d], p.metal)
-    } else if (b.kind === 'stele') {
-      box([b.x, b.h * 0.5, b.z], [b.w, b.h, b.d], p.cliff)
-      box([b.x, b.h, b.z], [b.w * 1.2, 0.13, b.d * 1.05], p.stone)
-      for (let j = 0; j < 4; j++)
-        box([b.x, b.h * 0.76 - j * 0.15, b.z + b.d * 0.51], [0.13, 0.055, 0.035], p.metal)
-    } else pillar(b.x, b.z, b.h, b.w * 1.38)
-  }
+  for (const b of spec.blocks)
+    sceneryGroup(() => {
+      if (b.kind === 'rail') {
+        for (const z of [b.z - b.d / 2, b.z, b.z + b.d / 2])
+          box([b.x, b.h * 0.5, z], [b.w + 0.06, b.h, 0.23], p.shade)
+        for (const y of [0.27, 0.67]) box([b.x, y, b.z], [b.w, 0.095, b.d], p.metal)
+      } else if (b.kind === 'stele') {
+        box([b.x, b.h * 0.5, b.z], [b.w, b.h, b.d], p.cliff)
+        box([b.x, b.h, b.z], [b.w * 1.2, 0.13, b.d * 1.05], p.stone)
+        for (let j = 0; j < 4; j++)
+          box([b.x, b.h * 0.76 - j * 0.15, b.z + b.d * 0.51], [0.13, 0.055, 0.035], p.metal)
+      } else pillar(b.x, b.z, b.h, b.w * 1.38)
+    })
   // An interrupted stone moon gate is the finish marker in every generated level.
   const gx = spec.goal.x,
     gz = spec.goal.z
-  for (const side of [-1, 1]) {
-    pillar(gx + side * 1.72, gz, 1.55, 0.92)
-    for (let j = 0; j < 3; j++)
-      box(
-        [gx + side * 1.58, j * 0.16, gz + 0.33 - j * 0.2],
-        [1.17, 0.18, 1.6 - j * 0.22],
-        color(p.stone, 1 - j * 0.07),
-      )
-  }
+  for (const side of [-1, 1])
+    sceneryGroup(() => {
+      pillar(gx + side * 1.72, gz, 1.55, 0.92)
+      for (let j = 0; j < 3; j++)
+        box(
+          [gx + side * 1.58, j * 0.16, gz + 0.33 - j * 0.2],
+          [1.17, 0.18, 1.6 - j * 0.22],
+          color(p.stone, 1 - j * 0.07),
+        )
+    })
   const gy = 2.47
-  for (let i = 0; i < 19; i++) {
-    const a = (i / 19) * Math.PI * 2 + 0.022,
-      arc = (Math.PI * 2) / 19 - 0.036
-    place(
-      new T.TorusGeometry(1.97, 0.27, 5, 4, arc),
-      [gx, gy, gz],
-      color(i % 5 === 0 ? p.metal : p.stone, rand(0.8, 1.13)),
-      [1, 1, 1],
-      [0, 0, a],
-    )
-    const t = a + arc * 0.52,
-      x = gx + Math.cos(t) * 1.96,
-      y = gy + Math.sin(t) * 1.96
-    box([x, y, gz + 0.241], [0.06, 0.16, 0.06], p.metal, [0, 0, t - Math.PI / 2])
-  }
+  sceneryGroup(() => {
+    for (let i = 0; i < 19; i++) {
+      const a = (i / 19) * Math.PI * 2 + 0.022,
+        arc = (Math.PI * 2) / 19 - 0.036
+      place(
+        new T.TorusGeometry(1.97, 0.27, 5, 4, arc),
+        [gx, gy, gz],
+        color(i % 5 === 0 ? p.metal : p.stone, rand(0.8, 1.13)),
+        [1, 1, 1],
+        [0, 0, a],
+      )
+      const t = a + arc * 0.52,
+        x = gx + Math.cos(t) * 1.96,
+        y = gy + Math.sin(t) * 1.96
+      box([x, y, gz + 0.241], [0.06, 0.16, 0.06], p.metal, [0, 0, t - Math.PI / 2])
+    }
+    place(new T.TorusGeometry(2.08, 0.038, 5, 60), [gx, gy, gz + 0.25], p.metal)
+  })
   place(
     new T.TorusGeometry(1.71, 0.032, 5, 60),
     [gx, gy, gz + 0.08],
@@ -383,7 +409,6 @@ export function scenery(scene: T.Scene, spec: SceneSpec) {
     [0, 0, 0],
     light,
   )
-  place(new T.TorusGeometry(2.08, 0.038, 5, 60), [gx, gy, gz + 0.25], p.metal)
   for (const side of [-1, 1]) {
     const x = gx + side * 2.62,
       z = gz + 0.28,
@@ -465,14 +490,7 @@ export function scenery(scene: T.Scene, spec: SceneSpec) {
       )
     }
   }
-  for (const [mat, geos] of batches) {
-    const geometry = mergeGeometries(geos)
-    const mesh = new T.Mesh(geometry, mat)
-    mesh.castShadow = mat !== light
-    mesh.receiveShadow = mat !== light
-    scene.add(mesh)
-    for (const g of geos) g.dispose()
-  }
+  meshBatches(batches)
   const crystal = new T.Mesh(
     new T.OctahedronGeometry(0.34),
     new T.MeshStandardMaterial({
@@ -487,5 +505,5 @@ export function scenery(scene: T.Scene, spec: SceneSpec) {
   crystal.position.set(gx, gy, gz)
   crystal.scale.set(0.76, 1.85, 0.76)
   scene.add(crystal)
-  return { palette: p, canopy, crystal }
+  return { palette: p, canopy, crystal, occluders }
 }

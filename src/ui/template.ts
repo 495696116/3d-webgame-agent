@@ -8,12 +8,11 @@ export const logo = `<svg viewBox="0 0 42 42" fill="none" aria-hidden="true"><pa
 export const template = `
 <header class="mast">
  <div class="brand">${logo}<strong>3D WebGame <em>Agent</em></strong></div>
- <div class="crumb"><b>/</b> 工作台</div>
  <div class="mast-tools"><span class="backend" id="backend"><span class="dot"></span>Deterministic Engine</span><button id="deploy" class="quiet">${i('network')}<span>DGX Spark</span></button><button id="export" class="quiet" disabled>${i('download')}<span>导出重放包</span></button></div>
 </header>
 <main>
  <section class="work-title">
-  <div><div class="title-line"><span class="title-mark"></span><h1>自动试玩与自愈工作台</h1></div><p>3D 关卡创作 <span>/</span> 确定性重放 <span>/</span> 多机位视觉盲审</p></div>
+  <div><div class="title-line"><span class="title-mark"></span><h1>自动试玩与自愈工作台</h1></div><p>3D 造关、Bot 实跑与多机位回归</p></div>
   <button id="run" class="primary" disabled>${i('play', 16)}<span>一键运行四阶自愈闭环</span></button>
  </section>
  <div class="workgrid">
@@ -35,8 +34,8 @@ export const template = `
   <article class="panel film-panel"><div class="panelhead"><h2>${i('film')}多机位盲审<small id="film-version"></small></h2><button id="critic-details" class="panel-meta" title="查看六机位像素统计与盲审记录">6-CAMERA CONTACT SHEET ${i('chevron', 12)}</button></div><div class="strip" id="strip"></div></article>
  </section>
  <aside class="rightcol">
-  <article class="panel agent-panel"><div class="panelhead"><h2>${i('network')}Agent 协同链路</h2><span class="counter" id="stage-counter">0 / 4</span></div><div class="stages" id="stages"></div><div class="run-foot">${i('terminal', 13)}<span id="event-line" role="status">正在装载场景契约</span></div></article>
-  <article class="panel inspector"><div class="inspector-tabs" role="tablist"><button id="metrics-tab" role="tab" aria-selected="true">${i('pulse')}探针指标</button><button id="diff-tab" role="tab" aria-selected="false">${i('code')}补丁 Diff</button><button id="cases-tab" role="tab" aria-selected="false">${i('file')}重放用例</button></div><div id="inspector-content"></div></article>
+  <article class="panel agent-panel"><div class="panelhead"><h2>${i('network')}自愈流水线</h2><span class="counter" id="stage-counter">0 / 4</span></div><div class="stages" id="stages"></div><div class="run-foot">${i('terminal', 13)}<span id="event-line" role="status">正在装载场景契约</span></div></article>
+  <article class="panel inspector"><div class="inspector-tabs" role="tablist"><button id="metrics-tab" role="tab" aria-selected="true">${i('pulse')}探针指标</button><button id="diff-tab" role="tab" aria-selected="false">${i('code')}补丁 Diff</button><button id="cases-tab" role="tab" aria-selected="false">${i('file')}重放用例</button></div><div class="audit-facts"><span><b id="case-count">—</b> 可重放缺陷</span><span><b id="camera-count">—</b> 实测机位</span></div><div id="inspector-content"></div></article>
  </aside></div>
  <footer class="statusbar"><span><i class="dot"></i> <b id="foot-status">WebGL 2</b></span><span class="footer-file">${i('folder', 12)} <span id="file-path">scenes/ridge/rules.ts</span></span><span class="status-end">${i('clock', 12)} Fixed step <b>16.667 ms</b></span></footer>
 </main>

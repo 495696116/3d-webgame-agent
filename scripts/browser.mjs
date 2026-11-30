@@ -41,6 +41,7 @@ export function summarize(r) {
     spawnDamage: [r.before.spawnDamage, r.after.spawnDamage],
     clipped: [r.beforePixels.clipped, r.afterPixels.clipped],
     minCameraMean: [r.beforePixels.minCameraMean, r.afterPixels.minCameraMean],
+    renderChecks: r.renderChecks,
     goal: [r.before.goal, r.after.goal].map(
       ({ connected, won, tick, keyMask, gateOpen, platformRidden, waves, segments, end }) => ({
         connected,

@@ -82,6 +82,9 @@ async function waitReport(id) {
   assert.deepEqual([...new Set(r.verification.events.map((e) => e.stage))], [0, 1, 2, 3])
   assert.ok(r.after.goal.connected && r.after.goal.won && r.after.goal.tick <= r.after.goal.budget)
   assert.ok(r.afterPixels.mean >= 56 && r.afterPixels.minCameraMean >= 56 && !r.afterPixels.clipped)
+  assert.deepEqual(r.renderChecks.occlusion, { opacity: 0.3, restored: true, passed: true })
+  for (const bloom of [r.renderChecks.bloomBefore, r.renderChecks.bloomAfter])
+    assert.ok(bloom.passed && bloom.limited > 0 && bloom.limited <= 3 && bloom.invalid === 0)
   assert.ok(r.verification.traces.every((t) => t.reproduced && t.resolved && t.deterministic))
   runs.push(summarize(r))
   return r
@@ -207,6 +210,10 @@ try {
     }
   })
   const baselineFPS = await page.locator('#fps').innerText()
+  assert.ok(await page.locator('.render-checks').evaluate((panel) =>
+    panel.getBoundingClientRect().bottom <= panel.parentElement.getBoundingClientRect().bottom + 1,
+  ), 'The first screen should show all three release checks')
+  await shot('00-first-screen.png')
   await page.locator('#grid').click()
   await shot('01-ridge-baseline.png')
   await page.locator('#run').click()
@@ -214,6 +221,7 @@ try {
   assert.equal(ridge.before.stuck.length, 14)
   assert.equal(ridge.after.stuck.length, 0)
   assert.ok(ridge.beforePixels.clipped > 600)
+  assert.ok(ridge.renderChecks.bloomBefore.raw > 3 && ridge.renderChecks.bloomBefore.limited === 3)
   assert.equal(ridge.afterPixels.clipped, 0)
   assert.ok(!ridge.verification.attempts[0].passed && ridge.verification.attempts.at(-1).passed)
   assert.deepEqual(
@@ -300,11 +308,23 @@ try {
     gamePage = await offline.newPage()
   watch(gamePage, 'offline-html')
   const requests = []
-  gamePage.on('request', (r) => {
-    if (/^https?:/.test(r.url())) requests.push(r.url())
+  const documentUrl = pathToFileURL(gamePath).href
+  await gamePage.addInitScript(() => {
+    window.__OFFLINE_VIOLATIONS__ = []
+    document.addEventListener('securitypolicyviolation', (event) => {
+      window.__OFFLINE_VIOLATIONS__.push(event.violatedDirective)
+    })
   })
-  await gamePage.goto(pathToFileURL(gamePath).href)
+  gamePage.on('request', (r) => {
+    if (r.url() !== documentUrl || !r.isNavigationRequest()) requests.push(r.url())
+  })
+  await gamePage.goto(documentUrl)
   await gamePage.waitForFunction(() => window.__GAME_DEBUG__?.getState().tick > 2)
+  assert.equal(await gamePage.locator('script[src], link[href], [srcset], [src]').count(), 0)
+  assert.match(
+    await gamePage.locator('meta[http-equiv="Content-Security-Policy"]').getAttribute('content'),
+    /default-src 'none'; connect-src 'none'/,
+  )
   const oldZ = await gamePage.evaluate(() => window.__GAME_DEBUG__.getState().z)
   await gamePage.keyboard.down('KeyW')
   await gamePage.waitForFunction((z) => window.__GAME_DEBUG__.state.z < z - 0.25, oldZ)
@@ -350,6 +370,8 @@ try {
       controls.reset,
     JSON.stringify(controls),
   )
+  const policyViolations = await gamePage.evaluate(() => window.__OFFLINE_VIOLATIONS__)
+  assert.deepEqual(policyViolations, [])
   await offline.close()
   assert.deepEqual(requests, [])
   await exportCases()
@@ -463,7 +485,7 @@ try {
   )
   assert.deepEqual(unexpectedFailures, [])
   assert.deepEqual(errors, [])
-  assert.equal(screens.length, 6)
+  assert.equal(screens.length, 7)
   const asset = new URL(await page.locator('script[type="module"][src]').getAttribute('src'), page.url())
   const served = await page.request.get(asset.href)
   assert.ok(served.ok())
@@ -483,7 +505,13 @@ try {
     screenshots: screens,
     screenshotHashes,
     bundle,
-    offlineStandalone: { playable: true, httpRequests: requests.length, controls },
+    offlineStandalone: {
+      playable: true,
+      httpRequests: requests.length,
+      subresourceRequests: requests.length,
+      policyViolations,
+      controls,
+    },
     desktopLayouts,
     diagnostics,
     unexpectedFailures,
